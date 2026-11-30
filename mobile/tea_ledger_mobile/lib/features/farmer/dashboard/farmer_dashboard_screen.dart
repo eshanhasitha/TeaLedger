@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_providers.dart';
 import '../../../shared/widgets/dashboard_bottom_nav.dart';
-import '../../../shared/widgets/dashboard_header.dart';
 import '../../../shared/widgets/dashboard_stat_card.dart';
 
 class FarmerDashboardScreen extends ConsumerWidget {
@@ -38,14 +37,6 @@ class FarmerDashboardScreen extends ConsumerWidget {
     ),
   ];
 
-  void _showComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature will be implemented in an upcoming day.'),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
@@ -53,64 +44,31 @@ class FarmerDashboardScreen extends ConsumerWidget {
 
     final fullName = user?.fullName ?? 'Farmer';
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F9F7),
-      body: Column(
-        children: [
-          DashboardHeader(
-            roleLabel: 'Farmer Portal',
-            fullName: fullName,
-            onNotifications: () {
-              _showComingSoon(context, 'Notifications');
-            },
-            onProfile: () {
-              context.go('/farmer/profile');
-            },
-            onLogout: () async {
-              await ref.read(authControllerProvider).logout();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      children: [
+        _buildGreeting(fullName),
+        const SizedBox(height: 16),
 
-              if (context.mounted) {
-                context.go('/login');
-              }
-            },
+        _buildTeaReadyCard(context),
+        const SizedBox(height: 18),
+
+        const Text(
+          'THIS MONTH',
+          style: TextStyle(
+            color: Color(0xFF758075),
+            fontWeight: FontWeight.w800,
+            fontSize: 11,
+            letterSpacing: 1,
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-              children: [
-                _buildGreeting(fullName),
-                const SizedBox(height: 16),
+        ),
+        const SizedBox(height: 12),
 
-                _buildTeaReadyCard(context),
-                const SizedBox(height: 18),
+        _buildStatistics(),
+        const SizedBox(height: 18),
 
-                const Text(
-                  'THIS MONTH',
-                  style: TextStyle(
-                    color: Color(0xFF758075),
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
-                    letterSpacing: 1,
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                _buildStatistics(),
-                const SizedBox(height: 18),
-
-                _buildLatestPassbookEntry(),
-              ],
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: DashboardBottomNav(
-        items: navItems,
-        selectedIndex: 0,
-        onTap: (index) {
-          context.go(navItems[index].route);
-        },
-      ),
+        _buildLatestPassbookEntry(),
+      ],
     );
   }
 
@@ -224,7 +182,7 @@ class FarmerDashboardScreen extends ConsumerWidget {
             height: 48,
             child: ElevatedButton.icon(
               onPressed: () {
-                context.go('/farmer/tea-ready');
+                context.push('/farmer/tea-ready');
               },
               icon: const Icon(Icons.eco_outlined, size: 19),
               label: const Text(
