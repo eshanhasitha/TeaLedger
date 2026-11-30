@@ -53,6 +53,21 @@ class AuthRepository {
     await _tokenStorage.deleteToken();
   }
 
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmNewPassword,
+  }) async {
+    await _apiClient.dio.post(
+      ApiEndpoints.changePassword,
+      data: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+        'confirmNewPassword': confirmNewPassword,
+      },
+    );
+  }
+
   String getErrorMessage(Object error) {
     if (error is DioException) {
       final data = error.response?.data;
