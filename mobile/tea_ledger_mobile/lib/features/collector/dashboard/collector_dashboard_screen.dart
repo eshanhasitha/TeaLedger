@@ -62,7 +62,7 @@ class CollectorDashboardScreen extends ConsumerWidget {
               _showComingSoon(context, 'Notifications');
             },
             onProfile: () {
-              _showComingSoon(context, 'Collector profile');
+              context.go('/collector/profile');
             },
             onLogout: () async {
               await ref.read(authControllerProvider).logout();
