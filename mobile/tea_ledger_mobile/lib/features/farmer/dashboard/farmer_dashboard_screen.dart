@@ -64,7 +64,7 @@ class FarmerDashboardScreen extends ConsumerWidget {
               _showComingSoon(context, 'Notifications');
             },
             onProfile: () {
-              _showComingSoon(context, 'Farmer profile');
+              context.go('/farmer/profile');
             },
             onLogout: () async {
               await ref.read(authControllerProvider).logout();

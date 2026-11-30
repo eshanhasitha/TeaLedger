@@ -10,6 +10,9 @@ import '../features/collector/dashboard/collector_dashboard_screen.dart';
 import '../shared/widgets/app_loading.dart';
 import '../shared/widgets/dashboard_section_placeholder.dart';
 import '../features/farmer/tea_ready/tea_ready_screen.dart';
+import '../features/farmer/profile/farmer_profile_screen.dart';
+import '../features/collector/profile/collector_profile_screen.dart';
+import '../features/authentication/presentation/change_password_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authControllerProvider);
@@ -73,6 +76,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/farmer/settlement',
         builder: (context, state) =>
             _farmerSection(context, auth, 'Settlements', 4),
+      ),
+      GoRoute(
+        path: '/farmer/profile',
+        builder: (context, state) => const FarmerProfileScreen(),
+      ),
+
+      GoRoute(
+        path: '/collector/profile',
+        builder: (context, state) => const CollectorProfileScreen(),
+      ),
+
+      GoRoute(
+        path: '/account/change-password',
+        builder: (context, state) => const ChangePasswordScreen(),
       ),
 
       GoRoute(
