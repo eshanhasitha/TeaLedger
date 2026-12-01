@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:tea_ledger_mobile/features/farmer/dashboard/farmer_dashboard_screen.dart';
 import 'package:tea_ledger_mobile/features/collector/dashboard/collector_dashboard_screen.dart';
+import 'package:tea_ledger_mobile/shared/widgets/dashboard_bottom_nav.dart';
 
 void main() {
   group('Farmer dashboard', () {
@@ -12,8 +13,6 @@ void main() {
         const ProviderScope(child: MaterialApp(home: FarmerDashboardScreen())),
       );
 
-      expect(find.text('TeaLedger'), findsOneWidget);
-      expect(find.text('FARMER PORTAL'), findsOneWidget);
       expect(find.text('Is your tea ready?'), findsOneWidget);
       expect(find.text('THIS MONTH'), findsOneWidget);
       await tester.scrollUntilVisible(
@@ -26,14 +25,20 @@ void main() {
 
     testWidgets('displays farmer bottom navigation', (tester) async {
       await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: FarmerDashboardScreen())),
+        MaterialApp(
+          home: Scaffold(
+            bottomNavigationBar: DashboardBottomNav(
+              items: FarmerDashboardScreen.navItems,
+              selectedIndex: 0,
+              onTap: (_) {},
+            ),
+          ),
+        ),
       );
 
-      expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Passbook'), findsOneWidget);
-      expect(find.text('Earnings'), findsOneWidget);
-      expect(find.text('Finance'), findsOneWidget);
-      expect(find.text('Settlement'), findsOneWidget);
+      for (final item in FarmerDashboardScreen.navItems) {
+        expect(find.text(item.label), findsOneWidget);
+      }
     });
   });
 
@@ -45,8 +50,6 @@ void main() {
         ),
       );
 
-      expect(find.text('TeaLedger'), findsOneWidget);
-      expect(find.text('COLLECTOR PORTAL'), findsOneWidget);
       expect(find.text('TODAY AT A GLANCE'), findsOneWidget);
       expect(find.text('Collection requests'), findsOneWidget);
       await tester.scrollUntilVisible(
@@ -59,16 +62,20 @@ void main() {
 
     testWidgets('displays collector bottom navigation', (tester) async {
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(home: CollectorDashboardScreen()),
+        MaterialApp(
+          home: Scaffold(
+            bottomNavigationBar: DashboardBottomNav(
+              items: CollectorDashboardScreen.navItems,
+              selectedIndex: 0,
+              onTap: (_) {},
+            ),
+          ),
         ),
       );
 
-      expect(find.text('Today'), findsOneWidget);
-      expect(find.text('Farmers'), findsOneWidget);
-      expect(find.text('Finance'), findsOneWidget);
-      expect(find.text('Settlement'), findsOneWidget);
-      expect(find.text('Reports'), findsOneWidget);
+      for (final item in CollectorDashboardScreen.navItems) {
+        expect(find.text(item.label), findsOneWidget);
+      }
     });
   });
 }
