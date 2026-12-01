@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -14,6 +13,7 @@ import '../features/farmer/tea_ready/tea_ready_screen.dart';
 import '../features/farmer/profile/farmer_profile_screen.dart';
 import '../features/collector/profile/collector_profile_screen.dart';
 import '../features/authentication/presentation/change_password_screen.dart';
+import '../features/collector/collection_requests/collection_request_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authControllerProvider);
@@ -67,8 +67,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/farmer/passbook',
-                builder: (context, state) =>
-                    const DashboardSectionPlaceholder(title: 'Digital Passbook'),
+                builder: (context, state) => const DashboardSectionPlaceholder(
+                  title: 'Digital Passbook',
+                ),
               ),
             ],
           ),
@@ -161,6 +162,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+
+      GoRoute(
+        path: '/collector/requests',
+        builder: (context, state) => const CollectionRequestScreen(),
       ),
 
       GoRoute(

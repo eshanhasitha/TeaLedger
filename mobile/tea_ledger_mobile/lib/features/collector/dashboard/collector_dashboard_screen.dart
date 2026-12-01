@@ -37,14 +37,6 @@ class CollectorDashboardScreen extends ConsumerWidget {
     ),
   ];
 
-  void _showComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature will be implemented in an upcoming day.'),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).user;
@@ -223,9 +215,7 @@ class CollectorDashboardScreen extends ConsumerWidget {
             width: double.infinity,
             height: 46,
             child: OutlinedButton.icon(
-              onPressed: () {
-                _showComingSoon(context, 'Collection requests');
-              },
+              onPressed: () => context.push('/collector/requests'),
               icon: const Icon(Icons.assignment_outlined),
               label: const Text('View requests'),
               style: OutlinedButton.styleFrom(
@@ -265,7 +255,7 @@ class CollectorDashboardScreen extends ConsumerWidget {
           icon: Icons.scale_outlined,
           title: 'Record collection',
           subtitle: 'Record and verify tea weight',
-          onTap: () => _showComingSoon(context, 'Record collection'),
+          onTap: () => context.push('/collector/requests'),
         ),
         _actionTile(
           icon: Icons.account_balance_wallet_outlined,
