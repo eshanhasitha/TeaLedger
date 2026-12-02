@@ -8,92 +8,6 @@ import type {
   CollectionRecordStatus,
 } from '../types/collection.types';
 
-export const INITIAL_COLLECTIONS: TeaCollectionRecord[] = [
-  {
-    id: 'L-4819',
-    slipId: 'L-4819',
-    dateLabel: '14 Oct',
-    collectedAtIso: '2026-10-14T11:42:00Z',
-    farmerName: 'Kamal Perera',
-    collectorName: 'Nimal Silva',
-    grossKg: 26.4,
-    reductionsKg: -2.4,
-    finalKg: 24.0,
-    waterReductionKg: 1.4,
-    bagWeightKg: 1.0,
-    otherReductionKg: 0,
-    status: 'Verified',
-  },
-  {
-    id: 'L-4818',
-    slipId: 'L-4818',
-    dateLabel: '14 Oct',
-    collectedAtIso: '2026-10-14T11:28:00Z',
-    farmerName: 'Sunil Fernando',
-    collectorName: 'Nimal Silva',
-    grossKg: 20.1,
-    reductionsKg: -1.6,
-    finalKg: 18.5,
-    waterReductionKg: 0.8,
-    bagWeightKg: 0.8,
-    otherReductionKg: 0,
-    status: 'Verified',
-  },
-  {
-    id: 'L-4817',
-    slipId: 'L-4817',
-    dateLabel: '14 Oct',
-    collectedAtIso: '2026-10-14T11:15:00Z',
-    farmerName: 'Priya Kumari',
-    collectorName: 'Rohan Dias',
-    grossKg: 33.0,
-    reductionsKg: -2.8,
-    finalKg: 30.2,
-    waterReductionKg: 1.8,
-    bagWeightKg: 1.0,
-    otherReductionKg: 0,
-    status: 'Pending sync',
-  },
-  {
-    id: 'L-4816',
-    slipId: 'L-4816',
-    dateLabel: '14 Oct',
-    collectedAtIso: '2026-10-14T10:55:00Z',
-    farmerName: 'Ajith Bandara',
-    collectorName: 'Rohan Dias',
-    grossKg: 24.5,
-    reductionsKg: -2.5,
-    finalKg: 22.0,
-    waterReductionKg: 1.5,
-    bagWeightKg: 1.0,
-    otherReductionKg: 0,
-    status: 'Verified',
-  },
-  {
-    id: 'L-4815',
-    slipId: 'L-4815',
-    dateLabel: '14 Oct',
-    collectedAtIso: '2026-10-14T10:30:00Z',
-    farmerName: 'Mala Jayasinghe',
-    collectorName: 'Nimal Silva',
-    grossKg: 41.0,
-    reductionsKg: -3.2,
-    finalKg: 37.8,
-    waterReductionKg: 3.1,
-    bagWeightKg: 2.0,
-    otherReductionKg: 0,
-    status: 'Needs review',
-    serverReview: {
-      grossKg: 41.0,
-      reductionsKg: -5.1,
-      finalKg: 35.9,
-      discrepancyKg: 1.9,
-    },
-  },
-];
-
-let collectionsStore: TeaCollectionRecord[] = [...INITIAL_COLLECTIONS];
-
 function mapBackendStatus(status: BackendCollectionStatus): CollectionRecordStatus {
   if (status === 'Pending' || status === 0) return 'Pending sync';
   if (status === 'Cancelled' || status === 2) return 'Needs review';
@@ -154,25 +68,17 @@ export const collectionService = {
    * Fetches collections from GET /api/admin/collections with optional date/farmer/search/status filters.
    */
   async getCollections(filters?: CollectionQueryFilters): Promise<CollectionListResponse> {
-    const isMock = import.meta.env.VITE_USE_MOCK === 'true';
     const page = filters?.page ?? 1;
     const pageSize = filters?.pageSize ?? 5;
 
-    let records: TeaCollectionRecord[];
-
-    if (!isMock) {
-      const response = await apiClient.get<BackendCollectionDto[]>('/admin/collections', {
-        params: {
-          from: filters?.from || undefined,
-          to: filters?.to || undefined,
-          farmerId: filters?.farmerId || undefined,
-        },
-      });
-      records = response.map(mapDtoToRecord);
-    } else {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      records = [...collectionsStore];
-    }
+    const response = await apiClient.get<BackendCollectionDto[]>('/admin/collections', {
+      params: {
+        from: filters?.from || undefined,
+        to: filters?.to || undefined,
+        farmerId: filters?.farmerId || undefined,
+      },
+    });
+    let records = (Array.isArray(response) ? response : []).map(mapDtoToRecord);
 
     if (filters?.search?.trim()) {
       const q = filters.search.toLowerCase().trim();
@@ -189,12 +95,9 @@ export const collectionService = {
       records = records.filter((r) => r.status === filters.status);
     }
 
-    const isDefaultUnfiltered =
-      isMock && !filters?.search?.trim() && (!filters?.status || filters.status === 'All');
-
     return {
       items: records,
-      totalCount: isDefaultUnfiltered ? 184 : records.length,
+      totalCount: records.length,
       page,
       pageSize,
     };
@@ -205,65 +108,44 @@ export const collectionService = {
    * Endpoint: POST /api/collections/{id}/verify-weight
    */
   async acceptServerWeight(record: TeaCollectionRecord): Promise<TeaCollectionRecord> {
-    const isMock = import.meta.env.VITE_USE_MOCK === 'true';
     const serverGross = record.serverReview?.grossKg ?? record.grossKg;
     const serverReductions = record.serverReview?.reductionsKg ?? record.reductionsKg;
-    const serverFinal = record.serverReview?.finalKg ?? record.finalKg;
+    const totalReductionAbs = Math.abs(serverReductions);
+    const water = record.waterReductionKg ?? Number((totalReductionAbs * 0.6).toFixed(2));
+    const bag = record.bagWeightKg ?? Number((totalReductionAbs - water).toFixed(2));
 
-    if (!isMock) {
-      const totalReductionAbs = Math.abs(serverReductions);
-      const water = record.waterReductionKg ?? Number((totalReductionAbs * 0.6).toFixed(2));
-      const bag = record.bagWeightKg ?? Number((totalReductionAbs - water).toFixed(2));
-
-      const dto = await apiClient.post<BackendCollectionDto>(
-        `/collections/${record.id}/verify-weight`,
-        {
-          grossWeight: serverGross,
-          waterReduction: water,
-          bagWeight: bag,
-          otherReduction: record.otherReductionKg ?? 0,
-        }
-      );
-      return mapDtoToRecord(dto);
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    const updated: TeaCollectionRecord = {
-      ...record,
-      grossKg: serverGross,
-      reductionsKg: serverReductions,
-      finalKg: serverFinal,
-      status: 'Verified',
-      serverReview: undefined,
-    };
-
-    collectionsStore = collectionsStore.map((c) => (c.id === record.id ? updated : c));
-    return updated;
+    const dto = await apiClient.post<BackendCollectionDto>(
+      `/collections/${record.id}/verify-weight`,
+      {
+        grossWeight: serverGross,
+        waterReduction: water,
+        bagWeight: bag,
+        otherReduction: record.otherReductionKg ?? 0,
+      }
+    );
+    return mapDtoToRecord(dto);
   },
 
   /**
-   * Flags a collection slip back to the collector for physical recheck.
+   * Exports collections CSV via GET /api/reports/collections/export or client CSV fallback.
    */
-  async requestRecheck(record: TeaCollectionRecord): Promise<TeaCollectionRecord> {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    const updated: TeaCollectionRecord = {
-      ...record,
-      status: 'Pending sync',
-    };
-    collectionsStore = collectionsStore.map((c) => (c.id === record.id ? updated : c));
-    return updated;
-  },
-
-  /**
-   * Exports collections CSV via GET /api/reports/collections/export or local fallback.
-   */
-  async exportCollectionsCSV(records: TeaCollectionRecord[] = collectionsStore): Promise<void> {
-    const isMock = import.meta.env.VITE_USE_MOCK === 'true';
-
-    if (!isMock) {
-      const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
-      window.open(`${baseUrl}/reports/collections/export`, '_blank');
-      return;
+  async exportCollectionsCSV(records: TeaCollectionRecord[]): Promise<void> {
+    try {
+      const csvText = await apiClient.get<string>('/reports/collections/export');
+      if (csvText) {
+        const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `TeaLedger_Collections_${new Date().toISOString().split('T')[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        return;
+      }
+    } catch {
+      // Fallback to formatting loaded records when backend export exceeds 100 rows
     }
 
     const headers = [

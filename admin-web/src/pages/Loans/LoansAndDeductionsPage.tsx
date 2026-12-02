@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, AlertCircle, RefreshCw, X } from 'lucide-react';
-import { loanService, INITIAL_LOANS } from '../../services/loanService';
-import { deductionService, INITIAL_DEDUCTIONS } from '../../services/deductionService';
+import { loanService } from '../../services/loanService';
+import { deductionService } from '../../services/deductionService';
 import type {
   AdminLoanRecord,
   LoanRecordStatus,
@@ -23,24 +23,24 @@ export const LoansAndDeductionsPage: React.FC = () => {
 
   const [subTab, setSubTab] = useState<ActiveSubTab>(initialTab);
   const [loansData, setLoansData] = useState<LoansOverviewResponse>({
-    items: INITIAL_LOANS,
-    activeLoansCount: 212,
-    totalFarmersCount: 1428,
-    outstandingTotalLkr: 6400000,
-    outstandingFormatted: '6.4M',
-    repaidThisMonthLkr: 900000,
-    repaidThisMonthFormatted: '0.9M',
-    asOfLabel: '14 Nov 2026',
-    totalCount: 212,
+    items: [],
+    activeLoansCount: 0,
+    totalFarmersCount: 0,
+    outstandingTotalLkr: 0,
+    outstandingFormatted: '0',
+    repaidThisMonthLkr: 0,
+    repaidThisMonthFormatted: '0',
+    asOfLabel: 'Today',
+    totalCount: 0,
   });
 
-  const [deductions, setDeductions] = useState<AdminDeductionRecord[]>(INITIAL_DEDUCTIONS);
-  const [deductionsTotalCount, setDeductionsTotalCount] = useState<number>(96);
+  const [deductions, setDeductions] = useState<AdminDeductionRecord[]>([]);
+  const [deductionsTotalCount, setDeductionsTotalCount] = useState<number>(0);
   const [deductionSearch, setDeductionSearch] = useState<string>('');
   const [deductionCategory, setDeductionCategory] = useState<DeductionFilterCategory>('All');
 
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const pageSize = 4;

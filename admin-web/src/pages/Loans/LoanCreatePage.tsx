@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, AlertCircle, Loader2 } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
-import { farmerService, INITIAL_FARMERS } from '../../services/farmerService';
+import { ApiError } from '../../services/api';
+import { farmerService } from '../../services/farmerService';
 import { loanService } from '../../services/loanService';
 import type { Farmer } from '../../types/farmer.types';
 
@@ -24,8 +25,8 @@ export const LoanCreatePage: React.FC = () => {
   const navigate = useNavigate();
   const { addToast } = useDashboard();
 
-  const [farmers, setFarmers] = useState<Farmer[]>(INITIAL_FARMERS);
-  const [selectedFarmerId, setSelectedFarmerId] = useState<string>(INITIAL_FARMERS[0].id);
+  const [farmers, setFarmers] = useState<Farmer[]>([]);
+  const [selectedFarmerId, setSelectedFarmerId] = useState<string>('');
   const [loanType, setLoanType] = useState<string>('Fertilizer advance');
   const [firstRepaymentMonth, setFirstRepaymentMonth] = useState<string>('Nov 2026');
   const [principalInput, setPrincipalInput] = useState<string>('40000');
@@ -39,15 +40,19 @@ export const LoanCreatePage: React.FC = () => {
     let ignore = false;
 
     farmerService
-      .getFarmers({ page: 1, pageSize: 50 })
+      .getFarmers({ page: 1, pageSize: 100 })
       .then((res) => {
         if (!ignore && res.items.length > 0) {
           setFarmers(res.items);
           setSelectedFarmerId(res.items[0].id);
         }
       })
-      .catch(() => {
-        /* fallback to initial farmers */
+      .catch((err: unknown) => {
+        if (!ignore) {
+          setErrorMessage(
+            err instanceof Error ? err.message : 'Failed to load farmers from database.'
+          );
+        }
       });
 
     return () => {
@@ -65,6 +70,11 @@ export const LoanCreatePage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (!selectedFarmerId) {
+      setErrorMessage('Please select a farmer from the database.');
+      return;
+    }
 
     if (principalValue <= 0) {
       setErrorMessage('Please enter a valid positive principal amount.');
@@ -102,7 +112,12 @@ export const LoanCreatePage: React.FC = () => {
 
       navigate('/deductions');
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to create farmer loan.';
+      const msg =
+        err instanceof ApiError && err.status === 403
+          ? 'The backend currently restricts loan issuance (POST /api/loans/farmers/{id}) to Collector accounts.'
+          : err instanceof Error
+          ? err.message
+          : 'Failed to create farmer loan.';
       setErrorMessage(msg);
       addToast({
         type: 'error',
