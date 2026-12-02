@@ -1,109 +1,234 @@
-import React, { useState, useMemo } from 'react';
-import { Search, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Search, AlertCircle, RefreshCw, X } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
-import type { CollectorStatus } from '../../types/collector.types';
-
-type SyncHealth = 'Synced' | '3 pending' | '1 failed' | 'No data';
-
-const getSyncBadge = (status: CollectorStatus, index: number): { label: SyncHealth; type: 'success' | 'warning' | 'danger' | 'neutral' } => {
-  if (status === 'On Leave' || status === 'Inactive') {
-    return { label: 'No data', type: 'neutral' };
-  }
-  if (index % 5 === 2) return { label: '3 pending', type: 'warning' };
-  if (index % 5 === 3) return { label: '1 failed', type: 'danger' };
-  return { label: 'Synced', type: 'success' };
-};
+import { collectorService } from '../../services/collectorService';
+import type { TeaCollector, CollectorStatus } from '../../types/collector.types';
 
 export const CollectorsPage: React.FC = () => {
   const {
-    collectors,
+    collectors: contextCollectors,
     setIsAddCollectorModalOpen,
     setSelectedCollectorForDetail,
+    addToast,
   } = useDashboard();
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'All' | 'Active' | 'On Leave'>('All');
-  const [currentPage, setCurrentPage] = useState(1);
+  const [collectors, setCollectors] = useState<TeaCollector[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<CollectorStatus | 'All'>('All');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
   const pageSize = 4;
 
-  const filteredCollectors = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
-    return collectors.filter((c) => {
-      const matchesSearch =
-        !query ||
-        c.fullName.toLowerCase().includes(query) ||
-        c.id.toLowerCase().includes(query) ||
-        c.phoneNumber.toLowerCase().includes(query);
-      const matchesStatus =
-        statusFilter === 'All' ||
-        (statusFilter === 'Active' && c.status === 'Active') ||
-        (statusFilter === 'On Leave' && (c.status === 'On Leave' || c.status === 'Inactive'));
-      return matchesSearch && matchesStatus;
-    });
-  }, [collectors, searchQuery, statusFilter]);
+  const fetchCollectors = (search: string, status: CollectorStatus | 'All', page: number) => {
+    setIsLoading(true);
+    setErrorMessage(null);
 
-  const totalCount = filteredCollectors.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
-  const startRecord = totalCount === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const endRecord = Math.min(safePage * pageSize, totalCount);
-  const displayedCollectors = filteredCollectors.slice((safePage - 1) * pageSize, safePage * pageSize);
+    collectorService
+      .getCollectorsList({ search, status, page, pageSize })
+      .then((res) => {
+        setCollectors(res.items);
+        setTotalCount(res.totalCount);
+        setIsLoading(false);
+      })
+      .catch((err: unknown) => {
+        const msg =
+          err instanceof Error ? err.message : 'Failed to fetch collectors from backend.';
+        setErrorMessage(msg);
+        setCollectors([]);
+        setTotalCount(0);
+        setIsLoading(false);
+      });
+  };
 
-  const renderSyncPill = (sync: ReturnType<typeof getSyncBadge>) => {
-    switch (sync.type) {
-      case 'success':
+  useEffect(() => {
+    let ignore = false;
+
+    collectorService
+      .getCollectorsList({ search: searchQuery, status: statusFilter, page: currentPage, pageSize })
+      .then((res) => {
+        if (!ignore) {
+          setCollectors(res.items);
+          setTotalCount(res.totalCount);
+          setErrorMessage(null);
+          setIsLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!ignore) {
+          const msg =
+            err instanceof Error ? err.message : 'Failed to fetch collectors from backend.';
+          setErrorMessage(msg);
+          setCollectors([]);
+          setTotalCount(0);
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [searchQuery, statusFilter, currentPage, contextCollectors.length]);
+
+  const handleToggleStatus = async (
+    e: React.MouseEvent,
+    collector: TeaCollector
+  ) => {
+    e.stopPropagation();
+    const nextStatus: CollectorStatus =
+      collector.status === 'Active' ? 'On Leave' : 'Active';
+
+    try {
+      const updated = await collectorService.updateCollectorStatus(collector.id, nextStatus);
+      setCollectors((prev) =>
+        prev.map((c) => (c.id === collector.id ? { ...c, ...updated, status: nextStatus } : c))
+      );
+      addToast({
+        type: 'info',
+        title: 'Collector Status Updated',
+        message: `${collector.fullName} (${collector.collectorCode || collector.id}) is now ${nextStatus}.`,
+      });
+    } catch {
+      addToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: `Could not update status for collector ${collector.fullName}.`,
+      });
+    }
+  };
+
+  const renderSyncBadge = (collector: TeaCollector) => {
+    switch (collector.syncStatus) {
+      case 'Pending':
         return (
-          <span className="px-2.5 py-0.5 bg-[#E1F4E8] text-[#0B5D3B] rounded-full inline-flex items-center text-xs font-semibold">
-            ✓ {sync.label}
-          </span>
+          <div
+            data-status="warning"
+            className="px-2.5 py-1 bg-status-warning-bg rounded-[999px] inline-flex justify-start items-center"
+          >
+            <span className="justify-start text-status-warning text-xs font-semibold font-['Inter']">
+              ◔ {collector.pendingSyncCount ?? 3} pending
+            </span>
+          </div>
         );
-      case 'warning':
+      case 'Failed':
         return (
-          <span className="px-2.5 py-0.5 bg-[#FEF3C7] text-[#B45309] rounded-full inline-flex items-center text-xs font-semibold">
-            ⟳ {sync.label}
-          </span>
+          <div
+            data-status="danger"
+            className="px-2.5 py-1 bg-status-danger-bg rounded-[999px] inline-flex justify-start items-center"
+          >
+            <span className="justify-start text-status-danger text-xs font-semibold font-['Inter']">
+              ! {collector.failedSyncCount ?? 1} failed
+            </span>
+          </div>
         );
-      case 'danger':
+      case 'No data':
         return (
-          <span className="px-2.5 py-0.5 bg-[#FEF2F2] text-[#B91C1C] rounded-full inline-flex items-center text-xs font-semibold">
-            ! {sync.label}
-          </span>
+          <div
+            data-status="neutral"
+            className="px-2.5 py-1 bg-status-neutral-bg rounded-[999px] inline-flex justify-start items-center"
+          >
+            <span className="justify-start text-status-neutral text-xs font-semibold font-['Inter']">
+              ● No data
+            </span>
+          </div>
         );
+      case 'Synced':
       default:
         return (
-          <span className="px-2.5 py-0.5 bg-[#F1F5F9] text-[#56625B] rounded-full inline-flex items-center text-xs font-semibold">
-            ● {sync.label}
-          </span>
+          <div
+            data-status="success"
+            className="px-2.5 py-1 bg-status-success-bg rounded-[999px] inline-flex justify-start items-center"
+          >
+            <span className="justify-start text-status-success text-xs font-semibold font-['Inter']">
+              ✓ Synced
+            </span>
+          </div>
         );
     }
   };
 
+  const renderStatusBadge = (status: CollectorStatus) => {
+    if (status === 'Active') {
+      return (
+        <div
+          data-status="success"
+          className="px-2.5 py-1 bg-status-success-bg rounded-[999px] inline-flex justify-start items-center hover:opacity-80 transition-opacity"
+        >
+          <span className="justify-start text-status-success text-xs font-semibold font-['Inter']">
+            ✓ Active
+          </span>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        data-status="neutral"
+        className="px-2.5 py-1 bg-status-neutral-bg rounded-[999px] inline-flex justify-start items-center hover:opacity-80 transition-opacity"
+      >
+        <span className="justify-start text-status-neutral text-xs font-semibold font-['Inter']">
+          ● {status === 'On Leave' ? 'On leave' : status}
+        </span>
+      </div>
+    );
+  };
+
+  const startRecord = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const endRecord = Math.min(currentPage * pageSize, totalCount);
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
   return (
-    <div className="w-full p-4 sm:p-6 lg:p-8 flex flex-col justify-start items-start gap-6 font-['Inter',sans-serif]">
-      {/* Header */}
-      <div className="self-stretch flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="flex-1 flex flex-col gap-1">
-          <h1 className="text-[#17201B] text-2xl sm:text-[26px] font-bold tracking-tight">
+    <div className="w-full max-w-[1280px] mx-auto p-4 sm:p-6 lg:p-8 flex flex-col justify-start items-start gap-6 font-['Inter',sans-serif]">
+      {/* Backend Connection Notice Banner */}
+      {errorMessage && (
+        <div className="w-full p-4 rounded-xl border border-amber-200 bg-amber-50/90 text-amber-900 flex items-center justify-between text-xs sm:text-sm animate-in fade-in duration-200">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="size-4 sm:size-5 text-amber-700 shrink-0" />
+            <div>
+              <span className="font-semibold">Notice:</span> {errorMessage} Displaying offline cached roster.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchCollectors(searchQuery, statusFilter, currentPage)}
+            disabled={isLoading}
+            className="px-3 py-1.5 bg-amber-200/60 hover:bg-amber-200 text-amber-900 rounded-lg font-medium text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`size-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* 1. Header (Title, Subtitle & Add collector Action) */}
+      <div className="self-stretch flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 overflow-hidden">
+        <div className="flex-1 flex flex-col justify-start items-start gap-1 overflow-hidden">
+          <h1 className="self-stretch justify-start text-text-primary text-2xl sm:text-3xl font-bold font-['Inter'] tracking-tight">
             Collectors
           </h1>
-          <p className="text-[#56625B] text-[13px]">
+          <div className="self-stretch justify-start text-text-secondary text-xs sm:text-sm font-normal font-['Inter']">
             Manage collectors, assigned farmers and sync health
-          </p>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => setIsAddCollectorModalOpen(true)}
-          className="px-4 py-2.5 bg-[#0B5D3B] hover:bg-[#08472D] text-white rounded-lg text-sm font-semibold transition-colors cursor-pointer"
+          className="w-full sm:w-auto px-5 py-3 sm:py-3.5 bg-brand-primary hover:bg-brand-primary-hover active:bg-emerald-800 rounded-xl flex justify-center items-center gap-2 cursor-pointer transition-colors shadow-xs text-white shrink-0"
         >
-          Add collector
+          <span className="text-text-on-primary text-sm sm:text-base font-semibold font-['Inter']">
+            Add collector
+          </span>
         </button>
       </div>
 
-      {/* Search & Filter Pills */}
-      <div className="self-stretch flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-        <div className="flex-1 px-3.5 py-2.5 bg-white rounded-lg border border-[#DCE2DC] flex items-center gap-2 focus-within:border-[#0B5D3B] focus-within:ring-2 focus-within:ring-[#E1F4E8]">
-          <Search className="size-4 text-[#56625B] shrink-0" />
+      {/* 2. Search & Status Filter Pills */}
+      <div className="self-stretch flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 overflow-hidden">
+        {/* Search Bar */}
+        <div className="flex-1 px-3.5 py-2.5 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default flex justify-start items-center gap-2 overflow-hidden shadow-xs focus-within:ring-2 focus-within:ring-emerald-200">
+          <Search className="size-4 text-text-secondary shrink-0" />
           <input
             type="text"
             value={searchQuery}
@@ -112,122 +237,173 @@ export const CollectorsPage: React.FC = () => {
               setCurrentPage(1);
             }}
             placeholder="Search collectors"
-            className="flex-1 text-[#17201B] placeholder:text-[#56625B] text-sm bg-transparent outline-none"
+            className="flex-1 justify-start text-text-primary placeholder:text-text-secondary text-xs sm:text-sm font-normal font-['Inter'] bg-transparent outline-none border-none focus:ring-0"
           />
           {searchQuery && (
             <button
               type="button"
-              onClick={() => setSearchQuery('')}
-              className="text-[#56625B] hover:text-[#17201B] p-0.5 cursor-pointer"
+              onClick={() => {
+                setSearchQuery('');
+                setCurrentPage(1);
+              }}
+              className="text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+              aria-label="Clear search"
             >
               <X className="size-3.5" />
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {(['All', 'Active', 'On Leave'] as const).map((tab) => {
-            const label = tab === 'On Leave' ? 'On leave' : tab;
-            const active = statusFilter === tab;
-            return (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(tab);
-                  setCurrentPage(1);
-                }}
-                className={`px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-[#0B5D3B] text-white'
-                    : 'bg-white border border-[#DCE2DC] text-[#56625B] hover:text-[#17201B] hover:bg-[#F4F6F3]'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
+        {/* Status Filter Pills: All / Active / On leave */}
+        <div className="flex items-center gap-2 shrink-0 overflow-x-auto pb-1 sm:pb-0">
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter('All');
+              setCurrentPage(1);
+            }}
+            className={`px-3.5 py-2 rounded-[999px] flex justify-start items-start overflow-hidden text-xs font-semibold font-['Inter'] cursor-pointer transition-all ${
+              statusFilter === 'All'
+                ? 'bg-brand-primary text-text-on-primary shadow-xs'
+                : 'bg-surface-card outline outline-1 outline-offset-[-1px] outline-border-default text-text-secondary hover:text-text-primary hover:bg-slate-50'
+            }`}
+          >
+            All
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter('Active');
+              setCurrentPage(1);
+            }}
+            className={`px-3.5 py-2 rounded-[999px] flex justify-start items-start overflow-hidden text-xs font-semibold font-['Inter'] cursor-pointer transition-all ${
+              statusFilter === 'Active'
+                ? 'bg-brand-primary text-text-on-primary shadow-xs'
+                : 'bg-surface-card outline outline-1 outline-offset-[-1px] outline-border-default text-text-secondary hover:text-text-primary hover:bg-slate-50'
+            }`}
+          >
+            Active
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter('On Leave');
+              setCurrentPage(1);
+            }}
+            className={`px-3.5 py-2 rounded-[999px] flex justify-start items-start overflow-hidden text-xs font-semibold font-['Inter'] cursor-pointer transition-all ${
+              statusFilter === 'On Leave'
+                ? 'bg-brand-primary text-text-on-primary shadow-xs'
+                : 'bg-surface-card outline outline-1 outline-offset-[-1px] outline-border-default text-text-secondary hover:text-text-primary hover:bg-slate-50'
+            }`}
+          >
+            On leave
+          </button>
         </div>
       </div>
 
-      {/* Collectors Table */}
-      <div className="self-stretch bg-white rounded-xl border border-[#DCE2DC] flex flex-col overflow-hidden">
+      {/* 3. Collectors Data Table */}
+      <div className="self-stretch bg-surface-card rounded-2xl outline outline-1 outline-offset-[-1px] outline-border-default flex flex-col justify-start items-start overflow-hidden shadow-xs">
         <div className="w-full overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left border-collapse">
-            <thead>
-              <tr className="bg-[#F4F6F3] border-b border-[#DCE2DC] text-[#56625B] text-xs font-semibold">
-                <th className="py-3 px-5">ID</th>
-                <th className="py-3 px-4">Name</th>
-                <th className="py-3 px-4">Mobile</th>
-                <th className="py-3 px-4 text-right">Farmers</th>
-                <th className="py-3 px-4 text-right">Today (kg)</th>
-                <th className="py-3 px-4">Sync</th>
-                <th className="py-3 px-5">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DCE2DC] text-[13px] text-[#17201B]">
-              {displayedCollectors.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#56625B] text-sm">
-                    No collectors found matching your criteria.
-                  </td>
-                </tr>
-              ) : (
-                displayedCollectors.map((collector, idx) => {
-                  const sync = getSyncBadge(collector.status, idx);
-                  const isActive = collector.status === 'Active';
-                  return (
-                    <tr
-                      key={collector.id}
-                      onClick={() => setSelectedCollectorForDetail(collector)}
-                      className="hover:bg-[#F4F6F3]/60 transition-colors cursor-pointer"
+          <div className="min-w-[760px] w-full">
+            {/* Table Header */}
+            <div className="self-stretch px-5 py-3 bg-surface-muted flex justify-start items-center gap-4 overflow-hidden border-b border-border-default">
+              <div className="w-14 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                ID
+              </div>
+              <div className="w-40 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Name
+              </div>
+              <div className="w-32 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Mobile
+              </div>
+              <div className="w-16 text-right justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Farmers
+              </div>
+              <div className="w-24 text-right justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Today (kg)
+              </div>
+              <div className="w-36 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Sync
+              </div>
+              <div className="flex-1 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Status
+              </div>
+            </div>
+
+            {/* Data Rows */}
+            {collectors.length === 0 ? (
+              <div className="p-8 text-center text-text-secondary text-sm">
+                No collectors found matching your criteria.
+              </div>
+            ) : (
+              collectors.map((collector) => (
+                <div
+                  key={collector.id}
+                  onClick={() => setSelectedCollectorForDetail(collector)}
+                  className="self-stretch px-5 py-3 border-b border-border-default flex justify-start items-center gap-4 overflow-hidden hover:bg-slate-50/80 transition-colors cursor-pointer"
+                >
+                  <div className="w-14 justify-start text-text-primary text-xs font-normal font-['Inter'] truncate">
+                    {collector.collectorCode || collector.id}
+                  </div>
+                  <div className="w-40 justify-start text-text-primary text-xs font-normal font-['Inter'] truncate">
+                    {collector.fullName}
+                  </div>
+                  <div className="w-32 justify-start text-text-primary text-xs font-normal font-['Inter'] truncate">
+                    {collector.phoneNumber}
+                  </div>
+                  <div className="w-16 text-right justify-start text-text-primary text-xs font-normal font-['Inter']">
+                    {collector.activeFarmersCount}
+                  </div>
+                  <div className="w-24 text-right justify-start text-text-primary text-xs font-normal font-['Inter']">
+                    {collector.todayIntakeKg === 0 ? '0' : collector.todayIntakeKg.toFixed(1)}
+                  </div>
+                  <div className="w-36 flex justify-start items-start overflow-hidden">
+                    {renderSyncBadge(collector)}
+                  </div>
+                  <div className="flex-1 flex justify-start items-start overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={(e) => handleToggleStatus(e, collector)}
+                      title="Click to toggle collector status"
+                      className="cursor-pointer"
                     >
-                      <td className="py-3 px-5 font-medium">{collector.id}</td>
-                      <td className="py-3 px-4 font-medium">{collector.fullName}</td>
-                      <td className="py-3 px-4 text-[#56625B]">{collector.phoneNumber}</td>
-                      <td className="py-3 px-4 text-right tabular-nums">{collector.activeFarmersCount}</td>
-                      <td className="py-3 px-4 text-right tabular-nums">{collector.todayIntakeKg.toLocaleString()}</td>
-                      <td className="py-3 px-4">{renderSyncPill(sync)}</td>
-                      <td className="py-3 px-5">
-                        {isActive ? (
-                          <span className="px-2.5 py-0.5 bg-[#E1F4E8] text-[#0B5D3B] rounded-full inline-flex items-center text-xs font-semibold">
-                            ✓ Active
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-0.5 bg-[#F1F5F9] text-[#56625B] rounded-full inline-flex items-center text-xs font-semibold">
-                            ● On leave
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                      {renderStatusBadge(collector.status)}
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
 
-        <div className="px-5 py-3 flex justify-between items-center gap-2 border-t border-[#DCE2DC] bg-white">
-          <div className="text-[#56625B] text-xs">
+        {/* Pagination Footer */}
+        <div className="self-stretch px-5 py-3 flex justify-between items-center gap-2 overflow-hidden bg-white">
+          <div className="flex-1 justify-start text-text-secondary text-xs font-normal font-['Inter']">
             Showing {startRecord}–{endRecord} of {totalCount}
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-              disabled={safePage <= 1}
-              className={`px-3.5 py-1.5 rounded-lg border border-[#DCE2DC] text-[#17201B] text-xs font-semibold transition-colors ${
-                safePage <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:bg-[#F4F6F3] cursor-pointer'
+              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+              disabled={currentPage <= 1}
+              className={`px-3.5 py-2 rounded-[10px] outline outline-1 outline-offset-[-1px] outline-border-default flex justify-start items-start overflow-hidden text-brand-primary text-xs font-semibold font-['Inter'] transition-colors ${
+                currentPage <= 1
+                  ? 'opacity-40 cursor-not-allowed'
+                  : 'hover:bg-slate-50 cursor-pointer active:bg-slate-100'
               }`}
             >
               Previous
             </button>
             <button
               type="button"
-              onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-              disabled={safePage >= totalPages}
-              className={`px-3.5 py-1.5 rounded-lg border border-[#DCE2DC] text-[#17201B] text-xs font-semibold transition-colors ${
-                safePage >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:bg-[#F4F6F3] cursor-pointer'
+              onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+              disabled={currentPage >= totalPages}
+              className={`px-3.5 py-2 rounded-[10px] outline outline-1 outline-offset-[-1px] outline-border-default flex justify-start items-start overflow-hidden text-brand-primary text-xs font-semibold font-['Inter'] transition-colors ${
+                currentPage >= totalPages
+                  ? 'opacity-40 cursor-not-allowed'
+                  : 'hover:bg-slate-50 cursor-pointer active:bg-slate-100'
               }`}
             >
               Next

@@ -112,25 +112,21 @@ export const AddCollectorModal = () => {
     if (!validate()) return;
 
     setIsSubmitting(true);
-    // Simulate slight async submission
-    setTimeout(() => {
-      addCollector(formData);
-      setIsSubmitting(false);
-      setIsAddCollectorModalOpen(false);
-      // Reset form
-      setFormData({
-        fullName: '',
-        nicNumber: '',
-        phoneNumber: '+94 7',
-        email: '',
-        assignedDivision: 'Nuwara Eliya Central',
-        assignedRoute: '',
-        vehicleNumber: '',
-        scaleDeviceId: 'DIGI-SCALE-',
-        status: 'Active',
-      });
-      setErrors({});
-    }, 450);
+    addCollector(formData);
+    setIsSubmitting(false);
+    setIsAddCollectorModalOpen(false);
+    setFormData({
+      fullName: '',
+      nicNumber: '',
+      phoneNumber: '+94 7',
+      email: '',
+      assignedDivision: 'Nuwara Eliya Central',
+      assignedRoute: '',
+      vehicleNumber: '',
+      scaleDeviceId: 'DIGI-SCALE-',
+      status: 'Active',
+    });
+    setErrors({});
   };
 
   const handleClose = () => {

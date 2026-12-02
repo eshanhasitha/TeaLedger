@@ -25,4 +25,3 @@ export function exportToCsv<T extends object>(filename: string, rows: T[]): void
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
-

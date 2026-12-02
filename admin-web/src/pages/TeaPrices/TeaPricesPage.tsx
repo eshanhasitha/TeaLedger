@@ -1,207 +1,435 @@
-import React, { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ChevronDown, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
-
-interface PriceEntry {
-  id: string;
-  effectiveFrom: string;
-  pricePerKg: number;
-  setBy: string;
-  changedOn: string;
-  status: 'Scheduled' | 'Current' | 'Past';
-}
-
-const INITIAL_PRICES: PriceEntry[] = [
-  { id: 'P-03', effectiveFrom: '01 Dec 2026', pricePerKg: 255.0, setBy: 'Sunil Jayawardena', changedOn: '14 Nov 2026', status: 'Scheduled' },
-  { id: 'P-02', effectiveFrom: '01 Nov 2026', pricePerKg: 250.0, setBy: 'Sunil Jayawardena', changedOn: '28 Oct 2026', status: 'Current' },
-  { id: 'P-01', effectiveFrom: '01 Oct 2026', pricePerKg: 245.0, setBy: 'Sunil Jayawardena', changedOn: '29 Sep 2026', status: 'Past' },
-];
+import { useAuth } from '../../hooks/useAuth';
+import { teaPriceService } from '../../services/teaPriceService';
+import { collectorService } from '../../services/collectorService';
+import type { TeaPriceRecord, TeaPriceStatus } from '../../types/teaPrice.types';
+import type { TeaCollector } from '../../types/collector.types';
 
 export const TeaPricesPage: React.FC = () => {
   const { addToast } = useDashboard();
-  const [prices, setPrices] = useState<PriceEntry[]>(INITIAL_PRICES);
-  const [priceInput, setPriceInput] = useState('255.00');
-  const [effectiveDate, setEffectiveDate] = useState('2026-12-01');
-  const [appliesTo, setAppliesTo] = useState('All areas');
+  const { user } = useAuth();
 
-  const handleSavePrice = (e: React.FormEvent) => {
-    e.preventDefault();
-    const numericPrice = parseFloat(priceInput);
-    if (Number.isNaN(numericPrice) || numericPrice <= 0) {
-      addToast({ type: 'error', title: 'Invalid price', message: 'Enter a valid price per kg in LKR.' });
+  const [priceHistory, setPriceHistory] = useState<TeaPriceRecord[]>([]);
+  const [collectors, setCollectors] = useState<TeaCollector[]>([]);
+
+  // Form State
+  const [priceInput, setPriceInput] = useState<string>('');
+  const [effectiveFrom, setEffectiveFrom] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  });
+  const [appliesTo, setAppliesTo] = useState<string>('All areas');
+
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const selectedCollector = collectors.find(
+    (c) => c.id === appliesTo || c.collectorCode === appliesTo
+  );
+  const activeCollectorId = selectedCollector?.id || collectors[0]?.id;
+
+  const fetchHistory = (collectorId?: string) => {
+    if (!collectorId) {
+      setPriceHistory([]);
+      setIsLoading(false);
       return;
     }
 
-    const formattedDate = new Intl.DateTimeFormat('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date(effectiveDate));
+    setIsLoading(true);
+    setErrorMessage(null);
 
-    const newEntry: PriceEntry = {
-      id: `P-0${prices.length + 1}`,
-      effectiveFrom: formattedDate,
-      pricePerKg: numericPrice,
-      setBy: 'Sunil Jayawardena',
-      changedOn: '14 Nov 2026',
-      status: 'Scheduled',
-    };
-
-    setPrices((prev) => [newEntry, ...prev]);
-    addToast({
-      type: 'success',
-      title: 'Tea Price Scheduled',
-      message: `LKR ${numericPrice.toFixed(2)}/kg (${appliesTo}) effective ${formattedDate}.`,
-    });
+    teaPriceService
+      .getPriceHistory(
+        collectorId,
+        user?.name || 'Estate Administrator',
+        selectedCollector
+          ? `${selectedCollector.fullName} (${selectedCollector.collectorCode || selectedCollector.id})`
+          : appliesTo
+      )
+      .then((records) => {
+        setPriceHistory(records);
+        setIsLoading(false);
+      })
+      .catch((err: unknown) => {
+        const msg =
+          err instanceof Error ? err.message : 'Failed to load tea price history from backend.';
+        setErrorMessage(msg);
+        setPriceHistory([]);
+        setIsLoading(false);
+      });
   };
 
-  const renderStatus = (status: PriceEntry['status']) => {
-    if (status === 'Current') {
-      return (
-        <span className="px-2.5 py-0.5 bg-[#E1F4E8] text-[#0B5D3B] rounded-full inline-flex items-center text-xs font-semibold">
-          ✓ Current
-        </span>
-      );
+  useEffect(() => {
+    let ignore = false;
+
+    collectorService
+      .getCollectors()
+      .then((list) => {
+        if (!ignore) {
+          setCollectors(list);
+          if (list.length === 0) {
+            setIsLoading(false);
+          }
+        }
+      })
+      .catch((err: unknown) => {
+        if (!ignore) {
+          setErrorMessage(
+            err instanceof Error ? err.message : 'Failed to load collectors from backend.'
+          );
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let ignore = false;
+    if (!activeCollectorId) return undefined;
+
+    teaPriceService
+      .getPriceHistory(
+        activeCollectorId,
+        user?.name || 'Estate Administrator',
+        selectedCollector
+          ? `${selectedCollector.fullName} (${selectedCollector.collectorCode || selectedCollector.id})`
+          : appliesTo
+      )
+      .then((records) => {
+        if (!ignore) {
+          setPriceHistory(records);
+          setErrorMessage(null);
+          setIsLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!ignore) {
+          const msg =
+            err instanceof Error ? err.message : 'Failed to load tea price history from backend.';
+          setErrorMessage(msg);
+          setPriceHistory([]);
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [activeCollectorId, user?.name, appliesTo, selectedCollector]);
+
+  const handleReset = () => {
+    const now = new Date();
+    setPriceInput('');
+    setEffectiveFrom(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`);
+    setAppliesTo('All areas');
+    setErrorMessage(null);
+  };
+
+  const handleSavePrice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    const parsedPrice = Number(priceInput);
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      setErrorMessage('Please enter a valid positive price per kg in LKR.');
+      return;
     }
-    if (status === 'Scheduled') {
-      return (
-        <span className="px-2.5 py-0.5 bg-[#FEF3C7] text-[#B45309] rounded-full inline-flex items-center text-xs font-semibold">
-          Scheduled
-        </span>
-      );
+
+    if (!effectiveFrom) {
+      setErrorMessage('Please select an effective date.');
+      return;
     }
-    return (
-      <span className="px-2.5 py-0.5 bg-[#F1F5F9] text-[#56625B] rounded-full inline-flex items-center text-xs font-semibold">
-        ● Past
-      </span>
-    );
+
+    const targetCollectorIds =
+      appliesTo === 'All areas'
+        ? collectors.map((c) => c.id)
+        : activeCollectorId
+        ? [activeCollectorId]
+        : [];
+
+    setIsSaving(true);
+    try {
+      const appliesLabel = selectedCollector
+        ? `${selectedCollector.fullName} (${selectedCollector.collectorCode || selectedCollector.id})`
+        : appliesTo;
+
+      const created = await teaPriceService.setMonthlyPrice({
+        collectorIds: targetCollectorIds,
+        appliesToLabel: appliesLabel,
+        pricePerKg: parsedPrice,
+        effectiveFrom,
+        setBy: user?.name || 'Estate Administrator',
+      });
+
+      setPriceHistory((prev) => {
+        const updatedPrev =
+          created.status === 'Current'
+            ? prev.map((p) => (p.status === 'Current' ? { ...p, status: 'Past' as const } : p))
+            : prev;
+        return [created, ...updatedPrev];
+      });
+
+      addToast({
+        type: 'success',
+        title: 'Tea Price Saved',
+        message: `LKR ${parsedPrice.toFixed(2)}/kg scheduled effective ${created.effectiveFromLabel}.`,
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to save monthly tea price.';
+      setErrorMessage(msg);
+      addToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: msg,
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const renderStatusBadge = (status: TeaPriceStatus) => {
+    switch (status) {
+      case 'Scheduled':
+        return (
+          <div
+            data-status="warning"
+            className="px-2.5 py-1 bg-status-warning-bg rounded-[999px] inline-flex justify-start items-center"
+          >
+            <span className="justify-start text-status-warning text-xs font-semibold font-['Inter']">
+              ◔ Scheduled
+            </span>
+          </div>
+        );
+      case 'Current':
+        return (
+          <div
+            data-status="success"
+            className="px-2.5 py-1 bg-status-success-bg rounded-[999px] inline-flex justify-start items-center"
+          >
+            <span className="justify-start text-status-success text-xs font-semibold font-['Inter']">
+              ✓ Current
+            </span>
+          </div>
+        );
+      case 'Past':
+      default:
+        return (
+          <div
+            data-status="neutral"
+            className="px-2.5 py-1 bg-status-neutral-bg rounded-[999px] inline-flex justify-start items-center"
+          >
+            <span className="justify-start text-status-neutral text-xs font-semibold font-['Inter']">
+              ● Past
+            </span>
+          </div>
+        );
+    }
   };
 
   return (
-    <div className="w-full p-4 sm:p-6 lg:p-8 flex flex-col gap-6 font-['Inter',sans-serif]">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[#17201B] text-2xl sm:text-[26px] font-bold tracking-tight">
+    <div className="w-full max-w-[1280px] mx-auto p-4 sm:p-6 lg:p-8 flex flex-col justify-start items-start gap-6 font-['Inter',sans-serif]">
+      {/* Backend Connection Notice */}
+      {errorMessage && (
+        <div className="w-full p-4 rounded-xl border border-amber-200 bg-amber-50/90 text-amber-900 flex items-center justify-between text-xs sm:text-sm animate-in fade-in duration-200">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="size-4 sm:size-5 text-amber-700 shrink-0" />
+            <div>
+              <span className="font-semibold">Notice:</span> {errorMessage}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchHistory(activeCollectorId)}
+            disabled={isLoading}
+            className="px-3 py-1.5 bg-amber-200/60 hover:bg-amber-200 text-amber-900 rounded-lg font-medium text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`size-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* 1. Header */}
+      <div className="self-stretch flex flex-col justify-start items-start gap-1 overflow-hidden">
+        <h1 className="self-stretch justify-start text-text-primary text-2xl sm:text-3xl font-bold font-['Inter'] tracking-tight">
           Tea prices
         </h1>
-        <p className="text-[#56625B] text-[13px]">
+        <div className="self-stretch justify-start text-text-secondary text-xs sm:text-sm font-normal font-['Inter']">
           Set prices by effective date. Past prices stay available for audit.
-        </p>
+        </div>
       </div>
 
-      {/* Top Card: Set a new price */}
+      {/* 2. Set a new price Form Card */}
       <form
         onSubmit={handleSavePrice}
-        className="self-stretch p-6 bg-white rounded-xl border border-[#DCE2DC] flex flex-col gap-5"
+        className="self-stretch px-5 sm:px-6 py-5 bg-surface-card rounded-2xl outline outline-1 outline-offset-[-1px] outline-border-default flex flex-col justify-start items-start gap-4 overflow-hidden shadow-xs"
       >
-        <h2 className="text-[#17201B] text-base font-bold">
+        <h2 className="self-stretch justify-start text-text-primary text-lg font-bold font-['Inter']">
           Set a new price
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="price-lkr" className="text-[#17201B] text-xs font-medium">
+        <div className="self-stretch flex flex-col md:flex-row justify-start items-start gap-5 overflow-hidden">
+          {/* Price per kg (LKR) * */}
+          <div className="flex-1 w-full flex flex-col justify-start items-start gap-1.5 overflow-hidden">
+            <label
+              htmlFor="tea-price-input"
+              className="self-stretch justify-start text-text-secondary text-xs font-medium font-['Inter']"
+            >
               Price per kg (LKR) *
             </label>
-            <input
-              id="price-lkr"
-              type="number"
-              step="0.01"
-              value={priceInput}
-              onChange={(e) => setPriceInput(e.target.value)}
-              className="h-11 px-3.5 bg-white rounded-lg border border-[#DCE2DC] focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#E1F4E8] text-sm text-[#17201B] outline-none"
-            />
+            <div className="self-stretch px-3.5 py-3 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default focus-within:outline-brand-primary flex justify-start items-center overflow-hidden transition-all">
+              <input
+                id="tea-price-input"
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                value={priceInput}
+                onChange={(e) => setPriceInput(e.target.value)}
+                className="flex-1 justify-start text-text-primary text-sm sm:text-base font-medium font-['Inter'] bg-transparent border-none outline-none focus:ring-0"
+              />
+            </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="effective-from" className="text-[#17201B] text-xs font-medium">
+          {/* Effective from * */}
+          <div className="flex-1 w-full flex flex-col justify-start items-start gap-1.5 overflow-hidden">
+            <label
+              htmlFor="tea-effective-date"
+              className="self-stretch justify-start text-text-secondary text-xs font-medium font-['Inter']"
+            >
               Effective from *
             </label>
-            <input
-              id="effective-from"
-              type="date"
-              value={effectiveDate}
-              onChange={(e) => setEffectiveDate(e.target.value)}
-              className="h-11 px-3.5 bg-white rounded-lg border border-[#DCE2DC] focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#E1F4E8] text-sm text-[#17201B] outline-none"
-            />
-            <span className="text-[#56625B] text-xs">
+            <div className="self-stretch px-3.5 py-3 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default focus-within:outline-brand-primary flex justify-start items-center overflow-hidden transition-all">
+              <input
+                id="tea-effective-date"
+                type="date"
+                required
+                value={effectiveFrom}
+                onChange={(e) => setEffectiveFrom(e.target.value)}
+                className="flex-1 justify-start text-text-primary text-sm sm:text-base font-medium font-['Inter'] bg-transparent border-none outline-none focus:ring-0"
+              />
+            </div>
+            <div className="self-stretch justify-start text-text-secondary text-xs font-normal font-['Inter']">
               Must be after the last finalized settlement.
-            </span>
+            </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="applies-to" className="text-[#17201B] text-xs font-medium">
+          {/* Applies to */}
+          <div className="flex-1 w-full flex flex-col justify-start items-start gap-1.5 overflow-hidden">
+            <label
+              htmlFor="tea-applies-to"
+              className="self-stretch justify-start text-text-secondary text-xs font-medium font-['Inter']"
+            >
               Applies to
             </label>
-            <div className="relative">
+            <div className="relative self-stretch px-3.5 py-3 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default focus-within:outline-brand-primary flex justify-between items-center overflow-hidden transition-all">
               <select
-                id="applies-to"
+                id="tea-applies-to"
                 value={appliesTo}
                 onChange={(e) => setAppliesTo(e.target.value)}
-                className="w-full h-11 px-3.5 pr-9 appearance-none bg-white rounded-lg border border-[#DCE2DC] focus:border-[#0B5D3B] text-sm text-[#17201B] outline-none cursor-pointer"
+                className="w-full appearance-none bg-transparent text-text-primary text-sm sm:text-base font-medium font-['Inter'] border-none outline-none cursor-pointer pr-6 focus:ring-0"
               >
                 <option value="All areas">All areas</option>
-                <option value="Highland Block 03">Highland Block 03</option>
-                <option value="Highland Block 04">Highland Block 04</option>
+                {collectors.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.fullName} ({c.collectorCode || c.id})
+                  </option>
+                ))}
               </select>
-              <ChevronDown className="size-4 text-[#56625B] pointer-events-none absolute right-3 top-3.5" />
+              <ChevronDown className="size-4 text-text-secondary pointer-events-none absolute right-3.5" />
             </div>
-            <span className="text-[#56625B] text-xs">
+            <div className="self-stretch justify-start text-text-secondary text-xs font-normal font-['Inter']">
               Pricing scope pending approval (SRS §8.1).
-            </span>
+            </div>
           </div>
         </div>
 
-        <div className="flex justify-end items-center gap-2.5">
+        {/* Form Actions */}
+        <div className="self-stretch flex justify-end items-center gap-3 pt-1 overflow-hidden">
           <button
             type="button"
-            onClick={() => setPriceInput('255.00')}
-            className="px-4 py-2 bg-white border border-[#DCE2DC] hover:bg-[#F4F6F3] text-[#17201B] rounded-lg text-sm font-semibold cursor-pointer transition-colors"
+            onClick={handleReset}
+            className="px-5 py-3 sm:py-3.5 bg-surface-card rounded-xl outline outline-[1.50px] outline-offset-[-1.50px] outline-border-default hover:bg-slate-50 active:bg-slate-100 flex justify-center items-center gap-2 cursor-pointer transition-colors shadow-xs"
           >
-            Cancel
+            <span className="justify-start text-brand-primary text-sm sm:text-base font-semibold font-['Inter']">
+              Cancel
+            </span>
           </button>
+
           <button
             type="submit"
-            className="px-4 py-2 bg-[#0B5D3B] hover:bg-[#08472D] text-white rounded-lg text-sm font-semibold cursor-pointer transition-colors"
+            disabled={isSaving}
+            className="px-5 py-3 sm:py-3.5 bg-brand-primary hover:bg-brand-primary-hover active:bg-emerald-800 disabled:opacity-60 rounded-xl flex justify-center items-center gap-2 cursor-pointer transition-colors shadow-xs text-white"
           >
-            Save price
+            {isSaving && <Loader2 className="size-4 animate-spin text-white" />}
+            <span className="justify-start text-text-on-primary text-sm sm:text-base font-semibold font-['Inter']">
+              {isSaving ? 'Saving price...' : 'Save price'}
+            </span>
           </button>
         </div>
       </form>
 
-      {/* Bottom: Price history table */}
-      <div className="flex flex-col gap-3">
-        <h2 className="text-[#17201B] text-base font-bold">
-          Price history
-        </h2>
+      {/* 3. Price History Section */}
+      <h2 className="self-stretch justify-start text-text-primary text-lg font-bold font-['Inter']">
+        Price history
+      </h2>
 
-        <div className="self-stretch bg-white rounded-xl border border-[#DCE2DC] overflow-hidden">
-          <div className="w-full overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left border-collapse">
-              <thead>
-                <tr className="bg-[#F4F6F3] border-b border-[#DCE2DC] text-[#56625B] text-xs font-semibold">
-                  <th className="py-3 px-5">Effective from</th>
-                  <th className="py-3 px-4 text-right">Price (LKR/kg)</th>
-                  <th className="py-3 px-4">Set by</th>
-                  <th className="py-3 px-4">Changed on</th>
-                  <th className="py-3 px-5">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#DCE2DC] text-[13px] text-[#17201B]">
-                {prices.map((p) => (
-                  <tr key={p.id} className="hover:bg-[#F4F6F3]/60 transition-colors">
-                    <td className="py-3 px-5 font-medium">{p.effectiveFrom}</td>
-                    <td className="py-3 px-4 text-right font-semibold tabular-nums">{p.pricePerKg.toFixed(2)}</td>
-                    <td className="py-3 px-4">{p.setBy}</td>
-                    <td className="py-3 px-4 text-[#56625B]">{p.changedOn}</td>
-                    <td className="py-3 px-5">{renderStatus(p.status)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <div className="self-stretch bg-surface-card rounded-2xl outline outline-1 outline-offset-[-1px] outline-border-default flex flex-col justify-start items-start overflow-hidden shadow-xs">
+        <div className="w-full overflow-x-auto">
+          <div className="min-w-[680px] w-full">
+            {/* Table Header */}
+            <div className="self-stretch px-5 py-3 bg-surface-muted flex justify-start items-center gap-4 overflow-hidden border-b border-border-default">
+              <div className="w-36 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Effective from
+              </div>
+              <div className="w-28 text-right justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Price (LKR/kg)
+              </div>
+              <div className="w-44 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Set by
+              </div>
+              <div className="w-36 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Changed on
+              </div>
+              <div className="flex-1 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Status
+              </div>
+            </div>
+
+            {/* Data Rows */}
+            {priceHistory.map((item, idx) => (
+              <div
+                key={item.id}
+                className={`self-stretch px-5 py-3 flex justify-start items-center gap-4 overflow-hidden hover:bg-slate-50/80 transition-colors ${
+                  idx < priceHistory.length - 1 ? 'border-b border-border-default' : ''
+                }`}
+              >
+                <div className="w-36 justify-start text-text-primary text-xs font-normal font-['Inter']">
+                  {item.effectiveFromLabel}
+                </div>
+                <div className="w-28 text-right justify-start text-text-primary text-xs font-semibold font-['Inter']">
+                  {item.pricePerKg.toFixed(2)}
+                </div>
+                <div className="w-44 justify-start text-text-primary text-xs font-normal font-['Inter'] truncate">
+                  {item.setBy}
+                </div>
+                <div className="w-36 justify-start text-text-primary text-xs font-normal font-['Inter']">
+                  {item.changedOnLabel}
+                </div>
+                <div className="flex-1 flex justify-start items-start overflow-hidden">
+                  {renderStatusBadge(item.status)}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
     </div>
   );
 };
-

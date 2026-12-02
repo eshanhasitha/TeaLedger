@@ -1,3 +1,4 @@
+import { apiClient } from './api';
 import type {
   TeaCollector,
   CollectorFormData,
@@ -5,167 +6,167 @@ import type {
   AssignedSmallholder,
   RecentScaleLog,
   CollectorRoutePerformance,
+  BackendCollectorDto,
+  BackendCollectorPagedResponse,
+  UpdateCollectorApiPayload,
+  CollectorQueryFilters,
+  CollectorListResponse,
 } from '../types/collector.types';
-import {
-  INITIAL_COLLECTORS,
-  COLLECTOR_SMALLHOLDERS_MAP,
-  COLLECTOR_SCALE_LOGS_MAP,
-} from './mockData';
 
-// In-memory store for development/mocking
-let collectorsStore: TeaCollector[] = [...INITIAL_COLLECTORS];
+function mapBackendDtoToCollector(dto: BackendCollectorDto): TeaCollector {
+  return {
+    id: dto.id,
+    collectorCode: dto.collectorCode,
+    fullName: dto.fullName,
+    nicNumber: 'N/A',
+    phoneNumber: dto.phoneNumber,
+    email: `${dto.collectorCode.toLowerCase()}@tealedger.lk`,
+    assignedRoute: dto.address || 'Assigned Estate Route',
+    assignedDivision: dto.address || 'Central Division',
+    address: dto.address ?? undefined,
+    activeFarmersCount: 0,
+    todayIntakeKg: 0,
+    status: dto.isActive ? 'Active' : 'On Leave',
+    syncStatus: dto.isActive ? 'Synced' : 'No data',
+    registeredDate: dto.createdAt.split('T')[0],
+    vehicleNumber: 'Assigned Fleet',
+    scaleDeviceId: `DIGI-${dto.collectorCode}`,
+    batteryLevel: dto.isActive ? 95 : 0,
+    scaleStatus: dto.isActive ? 'Online' : 'Offline',
+  };
+}
 
 export const collectorService = {
+  /**
+   * Fetches paginated collectors from GET /api/admin/collectors with search and status filters.
+   */
+  async getCollectorsList(filters?: CollectorQueryFilters): Promise<CollectorListResponse> {
+    const page = filters?.page ?? 1;
+    const pageSize = filters?.pageSize ?? 4;
+
+    const isActiveParam =
+      filters?.status === 'Active'
+        ? true
+        : filters?.status === 'On Leave' || filters?.status === 'Inactive'
+        ? false
+        : undefined;
+
+    const response = await apiClient.get<BackendCollectorPagedResponse>('/admin/collectors', {
+      params: {
+        page,
+        pageSize,
+        search: filters?.search?.trim() || undefined,
+        area: filters?.area || undefined,
+        isActive: isActiveParam,
+      },
+    });
+
+    const rawItems = Array.isArray(response?.items) ? response.items : [];
+    return {
+      items: rawItems.map(mapBackendDtoToCollector),
+      totalCount: typeof response?.totalCount === 'number' ? response.totalCount : rawItems.length,
+      page: response?.page ?? page,
+      pageSize: response?.pageSize ?? pageSize,
+    };
+  },
+
   async getCollectors(): Promise<TeaCollector[]> {
-    return Promise.resolve([...collectorsStore]);
+    const res = await this.getCollectorsList({ page: 1, pageSize: 100 });
+    return res.items;
   },
 
+  /**
+   * Fetches a single collector by ID via GET /api/admin/collectors/{id}.
+   */
   async getCollectorById(id: string): Promise<TeaCollector | null> {
-    const collector = collectorsStore.find((c) => c.id === id);
-    return Promise.resolve(collector ? { ...collector } : null);
+    const dto = await apiClient.get<BackendCollectorDto>(`/admin/collectors/${id}`);
+    return mapBackendDtoToCollector(dto);
   },
 
-  async createCollector(data: CollectorFormData): Promise<TeaCollector> {
-    const nextNumber = 400 + collectorsStore.length + 1;
-    const newCollector: TeaCollector = {
-      id: `COL-${nextNumber}`,
-      ...data,
+  /**
+   * Registers a new collector via POST /api/admin/collectors.
+   */
+  async createCollector(
+    data: CollectorFormData & { password?: string; address?: string; area?: string }
+  ): Promise<TeaCollector> {
+    const dto = await apiClient.post<BackendCollectorDto>('/admin/collectors', {
+      fullName: data.fullName.trim(),
+      phoneNumber: data.phoneNumber.trim(),
+      password: data.password || 'TeaLedger@123',
+      address: data.address || data.assignedRoute,
+      area: data.area || data.assignedDivision,
+    });
+    return mapBackendDtoToCollector(dto);
+  },
+
+  /**
+   * Updates an existing collector via PUT /api/admin/collectors/{id}.
+   */
+  async updateCollector(id: string, data: UpdateCollectorApiPayload): Promise<TeaCollector> {
+    const dto = await apiClient.put<BackendCollectorDto>(`/admin/collectors/${id}`, data);
+    return mapBackendDtoToCollector(dto);
+  },
+
+  /**
+   * Updates collector active/inactive status via PATCH /api/admin/collectors/{id}/status.
+   */
+  async updateCollectorStatus(id: string, newStatus: CollectorStatus): Promise<TeaCollector> {
+    await apiClient.patch<{ collectorId: string; isActive: boolean; message: string }>(
+      `/admin/collectors/${id}/status`,
+      { isActive: newStatus === 'Active' }
+    );
+    const updated = await this.getCollectorById(id).catch(() => null);
+    if (updated) return updated;
+    return {
+      id,
+      collectorCode: id,
+      fullName: 'Collector',
+      nicNumber: 'N/A',
+      phoneNumber: '',
+      email: '',
+      assignedRoute: '',
+      assignedDivision: '',
       activeFarmersCount: 0,
       todayIntakeKg: 0,
-      registeredDate: new Date().toISOString().split('T')[0],
-      batteryLevel: 100,
-      scaleStatus: data.status === 'Active' ? 'Online' : 'Offline',
-    };
-
-    collectorsStore = [newCollector, ...collectorsStore];
-    return Promise.resolve(newCollector);
-  },
-
-  async updateCollectorStatus(id: string, newStatus: CollectorStatus): Promise<TeaCollector> {
-    const index = collectorsStore.findIndex((c) => c.id === id);
-    if (index === -1) {
-      throw new Error(`Collector with id ${id} not found`);
-    }
-
-    const updated: TeaCollector = {
-      ...collectorsStore[index],
+      registeredDate: '',
+      vehicleNumber: '',
+      scaleDeviceId: '',
       status: newStatus,
+      syncStatus: newStatus === 'Active' ? 'Synced' : 'No data',
       scaleStatus: newStatus === 'Active' ? 'Online' : 'Offline',
     };
-
-    collectorsStore[index] = updated;
-    return Promise.resolve(updated);
   },
 
-  getAssignedSmallholdersSync(collectorId: string): AssignedSmallholder[] {
-    return COLLECTOR_SMALLHOLDERS_MAP[collectorId] || [
-      {
-        code: 'TR-1080',
-        name: 'M. Seneviratne',
-        division: 'Haputale Gap Div 1',
-        acreage: 2.5,
-        estDailyKg: 200,
-        lastCollectionTime: '08:30 AM',
-        phone: '+94 71 889 2211',
-      },
-      {
-        code: 'TR-1134',
-        name: 'A. Tharmalingam',
-        division: 'Hatton Ridge',
-        acreage: 3.8,
-        estDailyKg: 310,
-        lastCollectionTime: '10:00 AM',
-        phone: '+94 77 221 4455',
-      },
-    ];
+  getAssignedSmallholdersSync(_collectorId: string): AssignedSmallholder[] {
+    void _collectorId;
+    return [];
   },
 
-  getCollectorScaleLogsSync(collectorId: string): RecentScaleLog[] {
-    return COLLECTOR_SCALE_LOGS_MAP[collectorId] || [
-      {
-        id: `LOG-${collectorId}-01`,
-        slipId: 'SLIP-8922',
-        timestamp: '10:15 AM',
-        farmerName: 'K. M. Bandara',
-        farmerCode: 'TR-1042',
-        grossKg: 135.0,
-        tareKg: -7.0,
-        netKg: 128.0,
-        status: 'Verified',
-      },
-    ];
+  getCollectorScaleLogsSync(_collectorId: string): RecentScaleLog[] {
+    void _collectorId;
+    return [];
   },
 
-  getRoutePerformanceSync(collectorId: string): CollectorRoutePerformance {
-    const hash = collectorId.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    const monthlyIntakeTons = 40 + (hash % 25);
-    const onTimeIntakeRate = 92 + (hash % 7);
-    const routeCoveragePercentage = 88 + (hash % 11);
-    const fuelEfficiencyKmPerL = Number((6.2 + (hash % 10) * 0.15).toFixed(1));
-
+  getRoutePerformanceSync(_collectorId: string): CollectorRoutePerformance {
+    void _collectorId;
     return {
-      monthlyIntakeTons,
-      onTimeIntakeRate,
-      routeCoveragePercentage,
-      fuelEfficiencyKmPerL,
+      monthlyIntakeTons: 0,
+      onTimeIntakeRate: 0,
+      routeCoveragePercentage: 0,
+      fuelEfficiencyKmPerL: 0,
     };
   },
 
   async getAssignedSmallholders(collectorId: string): Promise<AssignedSmallholder[]> {
-    const smallholders = COLLECTOR_SMALLHOLDERS_MAP[collectorId] || [
-      {
-        code: 'TR-1080',
-        name: 'M. Seneviratne',
-        division: 'Haputale Gap Div 1',
-        acreage: 2.5,
-        estDailyKg: 200,
-        lastCollectionTime: '08:30 AM',
-        phone: '+94 71 889 2211',
-      },
-      {
-        code: 'TR-1134',
-        name: 'A. Tharmalingam',
-        division: 'Hatton Ridge',
-        acreage: 3.8,
-        estDailyKg: 310,
-        lastCollectionTime: '10:00 AM',
-        phone: '+94 77 221 4455',
-      },
-    ];
-    return Promise.resolve(smallholders);
+    return Promise.resolve(this.getAssignedSmallholdersSync(collectorId));
   },
 
   async getCollectorScaleLogs(collectorId: string): Promise<RecentScaleLog[]> {
-    const logs = COLLECTOR_SCALE_LOGS_MAP[collectorId] || [
-      {
-        id: `LOG-${collectorId}-01`,
-        slipId: 'SLIP-8922',
-        timestamp: '10:15 AM',
-        farmerName: 'K. M. Bandara',
-        farmerCode: 'TR-1042',
-        grossKg: 135.0,
-        tareKg: -7.0,
-        netKg: 128.0,
-        status: 'Verified',
-      },
-    ];
-    return Promise.resolve(logs);
+    return Promise.resolve(this.getCollectorScaleLogsSync(collectorId));
   },
 
   async getRoutePerformance(collectorId: string): Promise<CollectorRoutePerformance> {
-    // Deterministic realistic calculation based on collector id
-    const hash = collectorId.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    const monthlyIntakeTons = 40 + (hash % 25);
-    const onTimeIntakeRate = 92 + (hash % 7);
-    const routeCoveragePercentage = 88 + (hash % 11);
-    const fuelEfficiencyKmPerL = Number((6.2 + (hash % 10) * 0.15).toFixed(1));
-
-    return Promise.resolve({
-      monthlyIntakeTons,
-      onTimeIntakeRate,
-      routeCoveragePercentage,
-      fuelEfficiencyKmPerL,
-    });
+    return Promise.resolve(this.getRoutePerformanceSync(collectorId));
   },
 
   exportRouteRosterCSV(collectors: TeaCollector[]): void {
@@ -186,7 +187,7 @@ export const collectorService = {
     ];
 
     const rows = collectors.map((c) => [
-      c.id,
+      c.collectorCode || c.id,
       `"${c.fullName.replace(/"/g, '""')}"`,
       c.nicNumber,
       c.phoneNumber,

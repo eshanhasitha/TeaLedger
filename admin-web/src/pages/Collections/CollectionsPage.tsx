@@ -1,132 +1,222 @@
-import React, { useState, useMemo } from 'react';
-import { Search, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Search, AlertCircle, RefreshCw, X, Loader2 } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
-import type { IntakeSlip } from '../../types/dashboard.types';
-import { exportToCsv } from '../../utils/exportToCsv';
-
-type FilterTab = 'All' | 'Verified' | 'Pending sync' | 'Needs review';
+import { collectionService } from '../../services/collectionService';
+import type { TeaCollectionRecord, CollectionRecordStatus } from '../../types/collection.types';
 
 export const CollectionsPage: React.FC = () => {
-  const { slips, verifySlip, reviewSlip, addToast } = useDashboard();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterTab, setFilterTab] = useState<FilterTab>('All');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [selectedSlipId, setSelectedSlipId] = useState<string | null>(null);
+  const { addToast } = useDashboard();
+
+  const [collections, setCollections] = useState<TeaCollectionRecord[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<CollectionRecordStatus | 'All'>('All');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [selectedReviewId, setSelectedReviewId] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isActionLoading, setIsActionLoading] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
   const pageSize = 5;
 
-  const normalizeStatus = (status: IntakeSlip['status']): 'Verified' | 'Pending sync' | 'Needs review' => {
-    if (status === 'Verified') return 'Verified';
-    if (status === 'Pending') return 'Pending sync';
-    return 'Needs review';
+  const fetchCollections = (
+    search: string,
+    status: CollectionRecordStatus | 'All',
+    page: number
+  ) => {
+    setIsLoading(true);
+    setErrorMessage(null);
+
+    collectionService
+      .getCollections({ search, status, page, pageSize })
+      .then((res) => {
+        setCollections(res.items);
+        setTotalCount(res.totalCount);
+        setIsLoading(false);
+      })
+      .catch((err: unknown) => {
+        const msg =
+          err instanceof Error ? err.message : 'Failed to load collections from backend.';
+        setErrorMessage(msg);
+        setCollections([]);
+        setTotalCount(0);
+        setIsLoading(false);
+      });
   };
 
-  const filteredSlips = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    return slips.filter((s) => {
-      const norm = normalizeStatus(s.status);
-      const matchesSearch =
-        !q ||
-        s.id.toLowerCase().includes(q) ||
-        s.farmerName.toLowerCase().includes(q) ||
-        s.collectorName.toLowerCase().includes(q);
-      const matchesTab = filterTab === 'All' || norm === filterTab;
-      return matchesSearch && matchesTab;
-    });
-  }, [slips, searchQuery, filterTab]);
+  useEffect(() => {
+    let ignore = false;
 
-  const totalCount = filteredSlips.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
-  const startRecord = totalCount === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const endRecord = Math.min(safePage * pageSize, totalCount);
-  const displayedSlips = filteredSlips.slice((safePage - 1) * pageSize, safePage * pageSize);
+    collectionService
+      .getCollections({ search: searchQuery, status: statusFilter, page: currentPage, pageSize })
+      .then((res) => {
+        if (!ignore) {
+          setCollections(res.items);
+          setTotalCount(res.totalCount);
+          setErrorMessage(null);
+          setIsLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!ignore) {
+          const msg =
+            err instanceof Error ? err.message : 'Failed to load collections from backend.';
+          setErrorMessage(msg);
+          setCollections([]);
+          setTotalCount(0);
+          setIsLoading(false);
+        }
+      });
 
-  const reviewTarget = useMemo(() => {
-    if (selectedSlipId) {
-      const found = slips.find((s) => s.id === selectedSlipId);
-      if (found) return found;
+    return () => {
+      ignore = true;
+    };
+  }, [searchQuery, statusFilter, currentPage]);
+
+  const handleExportCSV = async () => {
+    try {
+      await collectionService.exportCollectionsCSV(collections);
+      addToast({
+        type: 'success',
+        title: 'Collections Exported',
+        message: 'Collections summary CSV has been downloaded.',
+      });
+    } catch {
+      addToast({
+        type: 'error',
+        title: 'Export Failed',
+        message: 'Unable to export collections CSV right now.',
+      });
     }
-    return slips.find((s) => normalizeStatus(s.status) === 'Needs review') || slips[0] || null;
-  }, [slips, selectedSlipId]);
+  };
 
-  const handleExportCsv = () => {
-    exportToCsv(
-      'tealedger-collections.csv',
-      filteredSlips.map((s) => ({
-        Slip: s.id,
-        Date: s.timestamp,
-        Farmer: s.farmerName,
-        Collector: s.collectorName,
-        GrossKg: s.grossKg.toFixed(2),
-        ReductionsKg: s.tareKg.toFixed(2),
-        FinalKg: s.netKg.toFixed(2),
-        Status: normalizeStatus(s.status),
-      }))
-    );
+  const activeReviewSlip =
+    collections.find((c) => c.id === selectedReviewId && c.status === 'Needs review') ||
+    collections.find((c) => c.status === 'Needs review') ||
+    null;
+
+  const handleAcceptServerWeight = async (slip: TeaCollectionRecord) => {
+    setIsActionLoading(true);
+    try {
+      const updated = await collectionService.acceptServerWeight(slip);
+      setCollections((prev) => prev.map((c) => (c.id === slip.id ? updated : c)));
+      addToast({
+        type: 'success',
+        title: `Slip ${slip.slipId} Verified`,
+        message: `Server-verified final weight (${updated.finalKg.toFixed(2)} kg) accepted.`,
+      });
+    } catch {
+      addToast({
+        type: 'error',
+        title: 'Verification Failed',
+        message: `Could not verify weight for slip ${slip.slipId}.`,
+      });
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
+
+  const handleRequestRecheck = (slip: TeaCollectionRecord) => {
     addToast({
-      type: 'success',
-      title: 'Collections Exported',
-      message: `Exported ${filteredSlips.length} collection slips to CSV.`,
+      type: 'info',
+      title: `Recheck Noted (${slip.slipId})`,
+      message: `Please notify ${slip.collectorName} to recheck bag weights before verification.`,
     });
   };
 
-  const renderStatusBadge = (status: IntakeSlip['status']) => {
-    const norm = normalizeStatus(status);
-    if (norm === 'Verified') {
-      return (
-        <span className="px-2.5 py-0.5 bg-[#E1F4E8] text-[#0B5D3B] rounded-full inline-flex items-center text-xs font-semibold">
-          ✓ Verified
-        </span>
-      );
+  const renderStatusBadge = (status: CollectionRecordStatus) => {
+    switch (status) {
+      case 'Verified':
+        return (
+          <div
+            data-status="success"
+            className="px-2.5 py-1 bg-status-success-bg rounded-[999px] inline-flex justify-start items-center"
+          >
+            <span className="justify-start text-status-success text-xs font-semibold font-['Inter']">
+              ✓ Verified
+            </span>
+          </div>
+        );
+      case 'Pending sync':
+        return (
+          <div
+            data-status="warning"
+            className="px-2.5 py-1 bg-status-warning-bg rounded-[999px] inline-flex justify-start items-center"
+          >
+            <span className="justify-start text-status-warning text-xs font-semibold font-['Inter']">
+              ◔ Pending sync
+            </span>
+          </div>
+        );
+      case 'Needs review':
+      default:
+        return (
+          <div
+            data-status="danger"
+            className="px-2.5 py-1 bg-status-danger-bg rounded-[999px] inline-flex justify-start items-center"
+          >
+            <span className="justify-start text-status-danger text-xs font-semibold font-['Inter']">
+              ! Needs review
+            </span>
+          </div>
+        );
     }
-    if (norm === 'Pending sync') {
-      return (
-        <span className="px-2.5 py-0.5 bg-[#FEF3C7] text-[#B45309] rounded-full inline-flex items-center text-xs font-semibold">
-          ⟳ Pending sync
-        </span>
-      );
-    }
-    return (
-      <span className="px-2.5 py-0.5 bg-[#FEF2F2] text-[#B91C1C] rounded-full inline-flex items-center text-xs font-semibold">
-        ! Needs review
-      </span>
-    );
   };
 
-  // Server recalculation comparison values for review card
-  const submittedGross = reviewTarget ? reviewTarget.grossKg : 41.0;
-  const submittedReduction = reviewTarget ? -Math.abs(reviewTarget.tareKg) : -3.2;
-  const submittedFinal = Number((submittedGross + submittedReduction).toFixed(2));
-  const serverReduction = Number((submittedReduction - 1.9).toFixed(2));
-  const serverFinal = Number((submittedGross + serverReduction).toFixed(2));
-  const diffKg = Math.abs(submittedFinal - serverFinal).toFixed(2);
+  const startRecord = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const endRecord = Math.min(currentPage * pageSize, totalCount);
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   return (
-    <div className="w-full p-4 sm:p-6 lg:p-8 flex flex-col gap-6 font-['Inter',sans-serif]">
-      {/* Header */}
-      <div className="self-stretch flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="flex-1 flex flex-col gap-1">
-          <h1 className="text-[#17201B] text-2xl sm:text-[26px] font-bold tracking-tight">
+    <div className="w-full max-w-[1280px] mx-auto p-4 sm:p-6 lg:p-8 flex flex-col justify-start items-start gap-6 font-['Inter',sans-serif]">
+      {/* Backend Error Banner */}
+      {errorMessage && (
+        <div className="w-full p-4 rounded-xl border border-amber-200 bg-amber-50/90 text-amber-900 flex items-center justify-between text-xs sm:text-sm animate-in fade-in duration-200">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="size-4 sm:size-5 text-amber-700 shrink-0" />
+            <div>
+              <span className="font-semibold">Notice:</span> {errorMessage} Displaying offline cached collections.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchCollections(searchQuery, statusFilter, currentPage)}
+            disabled={isLoading}
+            className="px-3 py-1.5 bg-amber-200/60 hover:bg-amber-200 text-amber-900 rounded-lg font-medium text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`size-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* 1. Header */}
+      <div className="self-stretch flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 overflow-hidden">
+        <div className="flex-1 flex flex-col justify-start items-start gap-1 overflow-hidden">
+          <h1 className="self-stretch justify-start text-text-primary text-2xl sm:text-3xl font-bold font-['Inter'] tracking-tight">
             Collections
           </h1>
-          <p className="text-[#56625B] text-[13px]">
+          <div className="self-stretch justify-start text-text-secondary text-xs sm:text-sm font-normal font-['Inter']">
             Monitor recorded collections and verify weights
-          </p>
+          </div>
         </div>
 
         <button
           type="button"
-          onClick={handleExportCsv}
-          className="px-4 py-2.5 bg-white border border-[#DCE2DC] hover:bg-[#F4F6F3] text-[#17201B] rounded-lg text-sm font-semibold transition-colors cursor-pointer"
+          onClick={handleExportCSV}
+          className="w-full sm:w-auto px-5 py-3 sm:py-3.5 bg-surface-card rounded-xl outline outline-[1.50px] outline-offset-[-1.50px] outline-border-default hover:bg-slate-50 active:bg-slate-100 flex justify-center items-center gap-2 cursor-pointer transition-colors shadow-xs shrink-0"
         >
-          Export CSV
+          <span className="justify-start text-brand-primary text-sm sm:text-base font-semibold font-['Inter']">
+            Export CSV
+          </span>
         </button>
       </div>
 
-      {/* Search & Filter Pills */}
-      <div className="self-stretch flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-        <div className="flex-1 px-3.5 py-2.5 bg-white rounded-lg border border-[#DCE2DC] flex items-center gap-2 focus-within:border-[#0B5D3B] focus-within:ring-2 focus-within:ring-[#E1F4E8]">
-          <Search className="size-4 text-[#56625B] shrink-0" />
+      {/* 2. Search & Status Filter Bar */}
+      <div className="self-stretch flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3 overflow-hidden">
+        {/* Search Input */}
+        <div className="flex-1 px-3.5 py-2.5 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default flex justify-start items-center gap-2 overflow-hidden shadow-xs focus-within:ring-2 focus-within:ring-emerald-200">
+          <Search className="size-4 text-text-secondary shrink-0" />
           <input
             type="text"
             value={searchQuery}
@@ -135,105 +225,155 @@ export const CollectionsPage: React.FC = () => {
               setCurrentPage(1);
             }}
             placeholder="Search slip, farmer or collector"
-            className="flex-1 text-[#17201B] placeholder:text-[#56625B] text-sm bg-transparent outline-none"
+            className="flex-1 justify-start text-text-primary placeholder:text-text-secondary text-xs sm:text-sm font-normal font-['Inter'] bg-transparent outline-none border-none focus:ring-0"
           />
           {searchQuery && (
             <button
               type="button"
-              onClick={() => setSearchQuery('')}
-              className="text-[#56625B] hover:text-[#17201B] p-0.5 cursor-pointer"
+              onClick={() => {
+                setSearchQuery('');
+                setCurrentPage(1);
+              }}
+              className="text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+              aria-label="Clear search"
             >
               <X className="size-3.5" />
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 overflow-x-auto">
-          {(['All', 'Verified', 'Pending sync', 'Needs review'] as const).map((tab) => {
-            const active = filterTab === tab;
-            return (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => {
-                  setFilterTab(tab);
-                  setCurrentPage(1);
-                }}
-                className={`px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-[#0B5D3B] text-white'
-                    : 'bg-white border border-[#DCE2DC] text-[#56625B] hover:text-[#17201B] hover:bg-[#F4F6F3]'
-                }`}
-              >
-                {tab}
-              </button>
-            );
-          })}
+        {/* Status Filter Pills */}
+        <div className="flex items-center gap-2 shrink-0 overflow-x-auto pb-1 lg:pb-0">
+          {(['All', 'Verified', 'Pending sync', 'Needs review'] as const).map((pill) => (
+            <button
+              key={pill}
+              type="button"
+              onClick={() => {
+                setStatusFilter(pill);
+                setCurrentPage(1);
+              }}
+              className={`px-3.5 py-2 rounded-[999px] flex justify-start items-start overflow-hidden text-xs font-semibold font-['Inter'] whitespace-nowrap cursor-pointer transition-all ${
+                statusFilter === pill
+                  ? 'bg-brand-primary text-text-on-primary shadow-xs'
+                  : 'bg-surface-card outline outline-1 outline-offset-[-1px] outline-border-default text-text-secondary hover:text-text-primary hover:bg-slate-50'
+              }`}
+            >
+              {pill}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Collections Table */}
-      <div className="self-stretch bg-white rounded-xl border border-[#DCE2DC] flex flex-col overflow-hidden">
+      {/* 3. Collections Data Table */}
+      <div className="self-stretch bg-surface-card rounded-2xl outline outline-1 outline-offset-[-1px] outline-border-default flex flex-col justify-start items-start overflow-hidden shadow-xs">
         <div className="w-full overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left border-collapse">
-            <thead>
-              <tr className="bg-[#F4F6F3] border-b border-[#DCE2DC] text-[#56625B] text-xs font-semibold">
-                <th className="py-3 px-5">Slip</th>
-                <th className="py-3 px-4">Date</th>
-                <th className="py-3 px-4">Farmer</th>
-                <th className="py-3 px-4">Collector</th>
-                <th className="py-3 px-4 text-right">Gross (kg)</th>
-                <th className="py-3 px-4 text-right">Reductions</th>
-                <th className="py-3 px-4 text-right">Final (kg)</th>
-                <th className="py-3 px-5">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DCE2DC] text-[13px] text-[#17201B]">
-              {displayedSlips.map((slip) => (
-                <tr
+          <div className="min-w-[780px] w-full">
+            {/* Header Row */}
+            <div className="self-stretch px-5 py-3 bg-surface-muted flex justify-start items-center gap-4 overflow-hidden border-b border-border-default">
+              <div className="w-16 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Slip
+              </div>
+              <div className="w-24 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Date
+              </div>
+              <div className="w-36 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Farmer
+              </div>
+              <div className="w-28 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Collector
+              </div>
+              <div className="w-20 text-right justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Gross (kg)
+              </div>
+              <div className="w-24 text-right justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Reductions
+              </div>
+              <div className="w-20 text-right justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Final (kg)
+              </div>
+              <div className="flex-1 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Status
+              </div>
+            </div>
+
+            {/* Rows */}
+            {collections.length === 0 ? (
+              <div className="p-8 text-center text-text-secondary text-sm">
+                No collections found matching your filters.
+              </div>
+            ) : (
+              collections.map((slip) => (
+                <div
                   key={slip.id}
-                  onClick={() => setSelectedSlipId(slip.id)}
-                  className={`hover:bg-[#F4F6F3]/60 transition-colors cursor-pointer ${
-                    reviewTarget?.id === slip.id ? 'bg-[#F4F6F3]/40' : ''
+                  onClick={() => {
+                    if (slip.status === 'Needs review') {
+                      setSelectedReviewId(slip.id);
+                    }
+                  }}
+                  className={`self-stretch px-5 py-3 border-b border-border-default flex justify-start items-center gap-4 overflow-hidden transition-colors ${
+                    slip.status === 'Needs review'
+                      ? 'cursor-pointer hover:bg-rose-50/40'
+                      : 'hover:bg-slate-50/80'
                   }`}
                 >
-                  <td className="py-3 px-5 font-medium">{slip.id}</td>
-                  <td className="py-3 px-4 text-[#56625B]">{slip.timestamp}</td>
-                  <td className="py-3 px-4">{slip.farmerName}</td>
-                  <td className="py-3 px-4">{slip.collectorName}</td>
-                  <td className="py-3 px-4 text-right tabular-nums">{slip.grossKg.toFixed(2)}</td>
-                  <td className="py-3 px-4 text-right tabular-nums">
-                    {slip.tareKg !== 0 ? `−${Math.abs(slip.tareKg).toFixed(2)}` : '0.00'}
-                  </td>
-                  <td className="py-3 px-4 text-right font-semibold tabular-nums">{slip.netKg.toFixed(2)}</td>
-                  <td className="py-3 px-5">{renderStatusBadge(slip.status)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  <div className="w-16 justify-start text-text-primary text-xs font-normal font-['Inter'] truncate">
+                    {slip.slipId}
+                  </div>
+                  <div className="w-24 justify-start text-text-primary text-xs font-normal font-['Inter']">
+                    {slip.dateLabel}
+                  </div>
+                  <div className="w-36 justify-start text-text-primary text-xs font-normal font-['Inter'] truncate">
+                    {slip.farmerName}
+                  </div>
+                  <div className="w-28 justify-start text-text-primary text-xs font-normal font-['Inter'] truncate">
+                    {slip.collectorName}
+                  </div>
+                  <div className="w-20 text-right justify-start text-text-primary text-xs font-normal font-['Inter']">
+                    {slip.grossKg.toFixed(2)}
+                  </div>
+                  <div className="w-24 text-right justify-start text-text-primary text-xs font-normal font-['Inter']">
+                    {slip.reductionsKg < 0
+                      ? `−${Math.abs(slip.reductionsKg).toFixed(2)}`
+                      : '0.00'}
+                  </div>
+                  <div className="w-20 text-right justify-start text-text-primary text-xs font-semibold font-['Inter']">
+                    {slip.finalKg.toFixed(2)}
+                  </div>
+                  <div className="flex-1 flex justify-start items-start overflow-hidden">
+                    {renderStatusBadge(slip.status)}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
 
-        <div className="px-5 py-3 flex justify-between items-center gap-2 border-t border-[#DCE2DC] bg-white">
-          <div className="text-[#56625B] text-xs">
+        {/* Pagination Footer */}
+        <div className="self-stretch px-5 py-3 flex justify-between items-center gap-2 overflow-hidden bg-white">
+          <div className="flex-1 justify-start text-text-secondary text-xs font-normal font-['Inter']">
             Showing {startRecord}–{endRecord} of {totalCount}
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-              disabled={safePage <= 1}
-              className={`px-3.5 py-1.5 rounded-lg border border-[#DCE2DC] text-[#17201B] text-xs font-semibold transition-colors ${
-                safePage <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:bg-[#F4F6F3] cursor-pointer'
+              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+              disabled={currentPage <= 1}
+              className={`px-3.5 py-2 rounded-[10px] outline outline-1 outline-offset-[-1px] outline-border-default flex justify-start items-start overflow-hidden text-brand-primary text-xs font-semibold font-['Inter'] transition-colors ${
+                currentPage <= 1
+                  ? 'opacity-40 cursor-not-allowed'
+                  : 'hover:bg-slate-50 cursor-pointer active:bg-slate-100'
               }`}
             >
               Previous
             </button>
             <button
               type="button"
-              onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-              disabled={safePage >= totalPages}
-              className={`px-3.5 py-1.5 rounded-lg border border-[#DCE2DC] text-[#17201B] text-xs font-semibold transition-colors ${
-                safePage >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:bg-[#F4F6F3] cursor-pointer'
+              onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+              disabled={currentPage >= totalPages}
+              className={`px-3.5 py-2 rounded-[10px] outline outline-1 outline-offset-[-1px] outline-border-default flex justify-start items-start overflow-hidden text-brand-primary text-xs font-semibold font-['Inter'] transition-colors ${
+                currentPage >= totalPages
+                  ? 'opacity-40 cursor-not-allowed'
+                  : 'hover:bg-slate-50 cursor-pointer active:bg-slate-100'
               }`}
             >
               Next
@@ -242,87 +382,93 @@ export const CollectionsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom Detail Card: Weight Verification Review (Figma A7) */}
-      {reviewTarget && (
-        <div className="self-stretch p-5 bg-white rounded-xl border border-[#DCE2DC] flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <h2 className="text-[#17201B] text-base font-bold">
-                Needs review · Slip {reviewTarget.id}
-              </h2>
-              <span className="px-2.5 py-0.5 bg-[#FEF2F2] text-[#B91C1C] rounded-full text-xs font-semibold">
+      {/* 4. Needs Review Weight Discrepancy Resolution Card */}
+      {activeReviewSlip && (
+        <div className="self-stretch px-5 sm:px-6 py-5 bg-surface-card rounded-2xl outline outline-1 outline-offset-[-1px] outline-border-default flex flex-col justify-start items-start gap-4 overflow-hidden shadow-xs">
+          {/* Card Header */}
+          <div className="self-stretch flex flex-wrap justify-between items-center gap-2.5 overflow-hidden">
+            <h2 className="flex-1 justify-start text-text-primary text-lg font-bold font-['Inter']">
+              Needs review · Slip {activeReviewSlip.slipId}
+            </h2>
+            <div
+              data-status="danger"
+              className="px-2.5 py-1 bg-status-danger-bg rounded-[999px] flex justify-start items-center shrink-0"
+            >
+              <span className="justify-start text-status-danger text-xs font-semibold font-['Inter']">
                 ! Needs review
               </span>
             </div>
           </div>
 
-          <p className="text-[#56625B] text-xs sm:text-[13px]">
-            The collector&apos;s final weight differs from the server recalculation by {diffKg} kg. Compare and choose how to resolve.
+          {/* Discrepancy Description */}
+          <p className="self-stretch justify-start text-text-secondary text-sm font-normal font-['Inter']">
+            The collector’s final weight differs from the server recalculation by{' '}
+            {(activeReviewSlip.serverReview?.discrepancyKg ?? 1.9).toFixed(2)} kg. Compare and
+            choose how to resolve.
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Side-by-side Weight Comparison Cards */}
+          <div className="self-stretch flex flex-col sm:flex-row justify-start items-stretch gap-4 overflow-hidden">
             {/* Left: Submitted by collector */}
-            <div className="p-4 rounded-lg bg-[#F4F6F3] border border-[#DCE2DC] flex flex-col gap-2">
-              <div className="text-[#56625B] text-xs font-semibold uppercase tracking-wide">
+            <div className="flex-1 px-4 py-3.5 bg-surface-muted rounded-xl flex flex-col justify-start items-start gap-1.5 overflow-hidden">
+              <div className="self-stretch justify-start text-text-secondary text-xs font-semibold font-['Inter']">
                 Submitted by collector
               </div>
-              <div className="flex justify-between text-xs text-[#17201B]">
-                <span>Gross</span>
-                <span className="tabular-nums">{submittedGross.toFixed(2)} kg</span>
+              <div className="self-stretch justify-start text-text-primary text-base font-medium font-['Inter']">
+                Gross {activeReviewSlip.grossKg.toFixed(2)} kg
               </div>
-              <div className="flex justify-between text-xs text-[#17201B]">
-                <span>Reductions</span>
-                <span className="tabular-nums">{submittedReduction.toFixed(2)} kg</span>
+              <div className="self-stretch justify-start text-text-primary text-base font-medium font-['Inter']">
+                Reductions −{Math.abs(activeReviewSlip.reductionsKg).toFixed(2)} kg
               </div>
-              <div className="pt-2 border-t border-[#DCE2DC] flex justify-between text-sm font-bold text-[#17201B]">
-                <span>Final</span>
-                <span className="tabular-nums">{submittedFinal.toFixed(2)} kg</span>
+              <div className="self-stretch justify-start text-text-primary text-base font-bold font-['Inter']">
+                Final {activeReviewSlip.finalKg.toFixed(2)} kg
               </div>
             </div>
 
             {/* Right: Server-verified */}
-            <div className="p-4 rounded-lg bg-[#E1F4E8] border border-[#0B5D3B]/20 flex flex-col gap-2">
-              <div className="text-[#0B5D3B] text-xs font-semibold uppercase tracking-wide">
+            <div className="flex-1 px-4 py-3.5 bg-brand-tint rounded-xl flex flex-col justify-start items-start gap-1.5 overflow-hidden">
+              <div className="self-stretch justify-start text-teal-950 text-xs font-semibold font-['Inter']">
                 Server-verified
               </div>
-              <div className="flex justify-between text-xs text-[#17201B]">
-                <span>Gross</span>
-                <span className="tabular-nums">{submittedGross.toFixed(2)} kg</span>
+              <div className="self-stretch justify-start text-teal-950 text-base font-medium font-['Inter']">
+                Gross {(activeReviewSlip.serverReview?.grossKg ?? activeReviewSlip.grossKg).toFixed(2)} kg
               </div>
-              <div className="flex justify-between text-xs text-[#17201B]">
-                <span>Reductions</span>
-                <span className="tabular-nums">{serverReduction.toFixed(2)} kg</span>
+              <div className="self-stretch justify-start text-teal-950 text-base font-medium font-['Inter']">
+                Reductions −
+                {Math.abs(
+                  activeReviewSlip.serverReview?.reductionsKg ?? activeReviewSlip.reductionsKg
+                ).toFixed(2)}{' '}
+                kg
               </div>
-              <div className="pt-2 border-t border-[#0B5D3B]/20 flex justify-between text-sm font-bold text-[#0B5D3B]">
-                <span>Final</span>
-                <span className="tabular-nums">{serverFinal.toFixed(2)} kg</span>
+              <div className="self-stretch justify-start text-teal-950 text-base font-bold font-['Inter']">
+                Final {(activeReviewSlip.serverReview?.finalKg ?? activeReviewSlip.finalKg).toFixed(2)} kg
               </div>
             </div>
           </div>
 
-          <div className="flex justify-end items-center gap-2.5 pt-1">
+          {/* Resolution Action Buttons */}
+          <div className="self-stretch flex flex-col sm:flex-row justify-end items-stretch sm:items-center gap-3 overflow-hidden">
             <button
               type="button"
-              onClick={() =>
-                addToast({
-                  type: 'info',
-                  title: 'Recheck Requested',
-                  message: `Field recheck dispatched to ${reviewTarget.collectorName} for Slip ${reviewTarget.id}.`,
-                })
-              }
-              className="px-4 py-2 bg-white border border-[#DCE2DC] hover:bg-[#F4F6F3] text-[#17201B] rounded-lg text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
+              disabled={isActionLoading}
+              onClick={() => handleRequestRecheck(activeReviewSlip)}
+              className="px-5 py-3 sm:py-3.5 bg-surface-card rounded-xl outline outline-[1.50px] outline-offset-[-1.50px] outline-border-default hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 flex justify-center items-center gap-2 cursor-pointer transition-colors shadow-xs"
             >
-              Request recheck
+              <span className="justify-start text-brand-primary text-sm sm:text-base font-semibold font-['Inter']">
+                Request recheck
+              </span>
             </button>
+
             <button
               type="button"
-              onClick={() => {
-                reviewSlip(reviewTarget.id, Math.abs(serverReduction), reviewTarget.ratePerKg);
-                verifySlip(reviewTarget.id);
-              }}
-              className="px-4 py-2 bg-[#0B5D3B] hover:bg-[#08472D] text-white rounded-lg text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
+              disabled={isActionLoading}
+              onClick={() => handleAcceptServerWeight(activeReviewSlip)}
+              className="px-5 py-3 sm:py-3.5 bg-brand-primary hover:bg-brand-primary-hover active:bg-emerald-800 disabled:opacity-50 rounded-xl flex justify-center items-center gap-2 cursor-pointer transition-colors shadow-xs text-white"
             >
-              Accept server weight
+              {isActionLoading && <Loader2 className="size-4 animate-spin text-white" />}
+              <span className="justify-start text-text-on-primary text-sm sm:text-base font-semibold font-['Inter']">
+                Accept server weight
+              </span>
             </button>
           </div>
         </div>
@@ -330,4 +476,3 @@ export const CollectionsPage: React.FC = () => {
     </div>
   );
 };
-

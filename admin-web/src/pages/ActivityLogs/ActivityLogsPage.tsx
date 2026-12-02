@@ -1,141 +1,288 @@
-import React, { useState, useMemo } from 'react';
-import { Search, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import {
+  Download,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  AlertCircle,
+  RefreshCw,
+} from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
-import { exportToCsv } from '../../utils/exportToCsv';
+import { activityLogService } from '../../services/activityLogService';
+import type { AuditLogCategory, AuditLogEntry } from '../../types/activityLog.types';
 
-type AuditCategory = 'All' | 'Prices' | 'Settlements' | 'Collections' | 'Accounts';
-
-interface AuditRow {
-  id: string;
-  time: string;
-  user: string;
-  action: string;
-  record: string;
-  details: string;
-  category: Exclude<AuditCategory, 'All'>;
-}
-
-const AUDIT_LOGS: AuditRow[] = [
-  { id: 'A-1', time: '14 Nov, 10:42', user: 'Sunil Jayawardena', action: 'Accepted server weight', record: 'Slip L-4815', details: 'Final weight updated from 37.80 kg to 35.90 kg', category: 'Collections' },
-  { id: 'A-2', time: '14 Nov, 09:30', user: 'Sunil Jayawardena', action: 'Scheduled tea price', record: 'Price P-03', details: 'Set LKR 255.00/kg effective 01 Dec 2026', category: 'Prices' },
-  { id: 'A-3', time: '13 Nov, 18:10', user: 'Sunil Jayawardena', action: 'Created farmer account', record: 'Farmer F-1428', details: 'Assigned Kamal Perera to Nimal Silva (C-02)', category: 'Accounts' },
-  { id: 'A-4', time: '12 Nov, 16:05', user: 'Sunil Jayawardena', action: 'Generated draft settlement', record: 'SET-2026-10', details: 'Calculated Oct 2026 totals for 1,428 farmers', category: 'Settlements' },
-  { id: 'A-5', time: '11 Nov, 11:20', user: 'Sunil Jayawardena', action: 'Posted deduction', record: 'Ref D-5017', details: 'Materials LKR 1,500 applied to Ajith Bandara', category: 'Accounts' },
+const CATEGORY_TABS: AuditLogCategory[] = [
+  'All',
+  'Prices',
+  'Settlements',
+  'Collections',
+  'Accounts',
 ];
+
+function formatNumber(val: number): string {
+  return new Intl.NumberFormat('en-US').format(val);
+}
 
 export const ActivityLogsPage: React.FC = () => {
   const { addToast } = useDashboard();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterCat, setFilterCat] = useState<AuditCategory>('All');
 
-  const filteredLogs = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    return AUDIT_LOGS.filter((log) => {
-      const matchesSearch =
-        !q ||
-        log.user.toLowerCase().includes(q) ||
-        log.record.toLowerCase().includes(q) ||
-        log.action.toLowerCase().includes(q);
-      const matchesCat = filterCat === 'All' || log.category === filterCat;
-      return matchesSearch && matchesCat;
+  const [logs, setLogs] = useState<AuditLogEntry[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [activeCategory, setActiveCategory] = useState<AuditLogCategory>('All');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
+
+  const pageSize = 5;
+
+  const refreshLogs = (search: string, category: AuditLogCategory, page: number) => {
+    setIsLoading(true);
+    setNoticeMessage(null);
+
+    activityLogService
+      .getAuditLogs({ search, category, page, pageSize })
+      .then((res) => {
+        setLogs(res.items);
+        setTotalCount(res.totalCount);
+        setIsLoading(false);
+      })
+      .catch((err: unknown) => {
+        setLogs([]);
+        setTotalCount(0);
+        setNoticeMessage(
+          err instanceof Error
+            ? `${err.message} (Ensure GET /api/admin/activity-logs is deployed on the backend.)`
+            : 'Unable to load audit logs from the backend.'
+        );
+        setIsLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    let ignore = false;
+
+    activityLogService
+      .getAuditLogs({
+        search: searchQuery,
+        category: activeCategory,
+        page: currentPage,
+        pageSize,
+      })
+      .then((res) => {
+        if (!ignore) {
+          setLogs(res.items);
+          setTotalCount(res.totalCount);
+          setNoticeMessage(null);
+          setIsLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!ignore) {
+          setLogs([]);
+          setTotalCount(0);
+          setNoticeMessage(
+            err instanceof Error
+              ? `${err.message} (Ensure GET /api/admin/activity-logs is deployed on the backend.)`
+              : 'Unable to load audit logs from the backend.'
+          );
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [searchQuery, activeCategory, currentPage]);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const startEntry = logs.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const endEntry = Math.min(startEntry + logs.length - 1, totalCount);
+
+  const handleExport = () => {
+    activityLogService.exportAuditLogsCSV(logs);
+    addToast({
+      type: 'success',
+      title: 'Export Complete',
+      message: 'Audit log exported as CSV.',
     });
-  }, [searchQuery, filterCat]);
+  };
 
   return (
-    <div className="w-full p-4 sm:p-6 lg:p-8 flex flex-col gap-6 font-['Inter',sans-serif]">
-      <div className="self-stretch flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-[#17201B] text-2xl sm:text-[26px] font-bold tracking-tight">
-            Audit log
-          </h1>
-          <p className="text-[#56625B] text-[13px]">
-            Who changed what, and when
+    <div className="p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-text-primary tracking-tight">Audit log</h1>
+          <p className="text-sm text-text-muted mt-0.5">
+            Every price, weight, settlement and account change
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => {
-            exportToCsv('tealedger-audit-log.csv', filteredLogs);
-            addToast({ type: 'success', title: 'Audit Log Exported', message: 'Audit log exported to CSV.' });
-          }}
-          className="px-4 py-2.5 bg-white border border-[#DCE2DC] hover:bg-[#F4F6F3] text-[#17201B] rounded-lg text-sm font-semibold cursor-pointer transition-colors"
+          onClick={handleExport}
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-text-primary bg-surface-card border border-border-default rounded-lg hover:bg-surface-muted transition-colors self-start sm:self-auto shadow-xs cursor-pointer"
         >
+          <Download className="w-4 h-4 text-text-secondary" />
           Export
         </button>
       </div>
 
-      {/* Search & Category Pills */}
-      <div className="self-stretch flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-        <div className="flex-1 px-3.5 py-2.5 bg-white rounded-lg border border-[#DCE2DC] flex items-center gap-2 focus-within:border-[#0B5D3B] focus-within:ring-2 focus-within:ring-[#E1F4E8]">
-          <Search className="size-4 text-[#56625B] shrink-0" />
+      {/* Filter & Search Bar */}
+      <div className="bg-surface-card border border-border-default rounded-xl p-4 shadow-[0px_1px_2px_0px_rgba(16,24,40,0.04)] flex flex-col lg:flex-row lg:items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
             placeholder="Search by user or record"
-            className="flex-1 text-[#17201B] placeholder:text-[#56625B] text-sm bg-transparent outline-none"
+            aria-label="Search audit log by user or record"
+            className="w-full pl-10 pr-4 py-2 bg-surface-card border border-border-default rounded-lg text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
           />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className="text-[#56625B] hover:text-[#17201B] p-0.5 cursor-pointer"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 overflow-x-auto">
-          {(['All', 'Prices', 'Settlements', 'Collections', 'Accounts'] as const).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setFilterCat(cat)}
-              className={`px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                filterCat === cat
-                  ? 'bg-[#0B5D3B] text-white'
-                  : 'bg-white border border-[#DCE2DC] text-[#56625B] hover:text-[#17201B]'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          {CATEGORY_TABS.map((cat) => {
+            const isActive = activeCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  setActiveCategory(cat);
+                  setCurrentPage(1);
+                }}
+                className={`px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-brand-primary text-text-on-primary border-brand-primary font-semibold'
+                    : 'bg-surface-card text-text-secondary border-border-default hover:bg-surface-muted'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Audit Table */}
-      <div className="self-stretch bg-white rounded-xl border border-[#DCE2DC] overflow-hidden">
-        <div className="w-full overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left border-collapse">
+      {/* Backend Status Banner */}
+      {noticeMessage && (
+        <div className="bg-status-warning-bg border border-status-warning-text/20 text-status-warning-text rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{noticeMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => refreshLogs(searchQuery, activeCategory, currentPage)}
+            className="inline-flex items-center gap-1.5 font-semibold underline hover:no-underline cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Audit Log Table Card */}
+      <div className="bg-surface-card border border-border-default rounded-xl shadow-[0px_1px_2px_0px_rgba(16,24,40,0.04)] overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[780px]">
             <thead>
-              <tr className="bg-[#F4F6F3] border-b border-[#DCE2DC] text-[#56625B] text-xs font-semibold">
-                <th className="py-3 px-5">Time</th>
-                <th className="py-3 px-4">User</th>
-                <th className="py-3 px-4">Action</th>
-                <th className="py-3 px-4">Record</th>
-                <th className="py-3 px-5">Details</th>
+              <tr className="border-b border-border-subtle text-xs font-medium text-text-muted">
+                <th className="py-3.5 px-5 font-medium">Time</th>
+                <th className="py-3.5 px-4 font-medium">User</th>
+                <th className="py-3.5 px-4 font-medium">Action</th>
+                <th className="py-3.5 px-4 font-medium">Record</th>
+                <th className="py-3.5 px-5 font-medium">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DCE2DC] text-[13px] text-[#17201B]">
-              {filteredLogs.map((log) => (
-                <tr key={log.id} className="hover:bg-[#F4F6F3]/60 transition-colors">
-                  <td className="py-3 px-5 text-[#56625B] whitespace-nowrap">{log.time}</td>
-                  <td className="py-3 px-4">{log.user}</td>
-                  <td className="py-3 px-4 font-bold">{log.action}</td>
-                  <td className="py-3 px-4 font-medium">{log.record}</td>
-                  <td className="py-3 px-5 text-[#56625B]">{log.details}</td>
+            <tbody className="divide-y divide-border-subtle text-sm">
+              {isLoading && logs.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-10 px-5 text-center text-text-muted">
+                    Loading audit log from backend...
+                  </td>
                 </tr>
-              ))}
+              ) : logs.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-10 px-5 text-center text-text-muted">
+                    No audit entries found.
+                  </td>
+                </tr>
+              ) : (
+                logs.map((entry) => (
+                  <tr key={entry.id} className="hover:bg-surface-muted/40 transition-colors">
+                    <td className="py-4 px-5 text-text-muted whitespace-nowrap">
+                      {entry.timeLabel}
+                    </td>
+                    <td className="py-4 px-4 font-medium text-text-primary whitespace-nowrap">
+                      {entry.userName}
+                    </td>
+                    <td className="py-4 px-4 text-text-secondary whitespace-nowrap">
+                      {entry.action}
+                    </td>
+                    <td className="py-4 px-4 font-semibold text-text-primary whitespace-nowrap">
+                      {entry.recordLabel}
+                    </td>
+                    <td className="py-4 px-5 text-text-secondary">
+                      {entry.details}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
-        <div className="px-5 py-3 flex justify-between items-center border-t border-[#DCE2DC] bg-white">
-          <span className="text-[#56625B] text-xs">Showing 1–{filteredLogs.length} of 2,310</span>
-          <div className="flex items-center gap-2">
-            <button type="button" disabled className="px-3.5 py-1.5 rounded-lg border border-[#DCE2DC] text-xs font-semibold opacity-40">Previous</button>
-            <button type="button" className="px-3.5 py-1.5 rounded-lg border border-[#DCE2DC] text-xs font-semibold hover:bg-[#F4F6F3] cursor-pointer">Next</button>
+
+        {/* Pagination Footer */}
+        <div className="px-5 py-3.5 border-t border-border-subtle flex items-center justify-between gap-4">
+          <p className="text-xs text-text-muted">
+            Showing {startEntry}–{endEntry} of {formatNumber(totalCount)}
+          </p>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              aria-label="Previous page"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border-default text-text-secondary hover:bg-surface-muted disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentPage(1)}
+              className={`w-8 h-8 inline-flex items-center justify-center rounded-lg text-xs font-semibold cursor-pointer ${
+                currentPage === 1
+                  ? 'bg-brand-primary text-text-on-primary'
+                  : 'border border-border-default text-text-secondary hover:bg-surface-muted'
+              }`}
+            >
+              1
+            </button>
+            {totalPages > 1 && currentPage > 1 && (
+              <button
+                type="button"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-xs font-semibold bg-brand-primary text-text-on-primary"
+              >
+                {currentPage}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              aria-label="Next page"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border-default text-text-secondary hover:bg-surface-muted disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </div>
@@ -143,3 +290,4 @@ export const ActivityLogsPage: React.FC = () => {
   );
 };
 
+export default ActivityLogsPage;

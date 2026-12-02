@@ -8,10 +8,13 @@ import { FarmerCreatePage } from '../../pages/Farmers/FarmerCreatePage';
 import { CollectorsPage } from '../../pages/Collectors/CollectorsPage';
 import { CollectionsPage } from '../../pages/Collections/CollectionsPage';
 import { TeaPricesPage } from '../../pages/TeaPrices/TeaPricesPage';
-import { LoansDeductionsPage } from '../../pages/LoansDeductions/LoansDeductionsPage';
+import { LoansAndDeductionsPage } from '../../pages/Loans/LoansAndDeductionsPage';
+import { LoanCreatePage } from '../../pages/Loans/LoanCreatePage';
+import { DeductionCreatePage } from '../../pages/Loans/DeductionCreatePage';
 import { SettlementsPage } from '../../pages/Settlements/SettlementsPage';
 import { ReportsPage } from '../../pages/Reports/ReportsPage';
 import { ActivityLogsPage } from '../../pages/ActivityLogs/ActivityLogsPage';
+import { SettingsPage } from '../../pages/Settings/SettingsPage';
 import { useDashboard } from '../../hooks/useDashboard';
 import { RecordCollectionModal } from '../modals/RecordCollectionModal';
 import { AddFarmerModal } from '../modals/AddFarmerModal';
@@ -32,9 +35,12 @@ const PATH_TO_TAB: Record<string, string> = {
   '/collections': 'collections',
   '/tea-prices': 'tea-prices',
   '/deductions': 'deductions',
+  '/deductions/loans/new': 'deductions',
+  '/deductions/new': 'deductions',
   '/settlements': 'settlements',
   '/reports': 'reports',
   '/audit-log': 'audit-log',
+  '/settings': 'settings',
 };
 
 export const AppLayout: React.FC = () => {
@@ -57,6 +63,8 @@ export const AppLayout: React.FC = () => {
 
   const renderMainContent = () => {
     if (location.pathname === '/farmers/new') return <FarmerCreatePage />;
+    if (location.pathname === '/deductions/loans/new') return <LoanCreatePage />;
+    if (location.pathname === '/deductions/new') return <DeductionCreatePage />;
     switch (activeTab) {
       case 'dashboard':
         return <DashboardPage />;
@@ -69,13 +77,15 @@ export const AppLayout: React.FC = () => {
       case 'tea-prices':
         return <TeaPricesPage />;
       case 'deductions':
-        return <LoansDeductionsPage />;
+        return <LoansAndDeductionsPage />;
       case 'settlements':
         return <SettlementsPage />;
       case 'reports':
         return <ReportsPage />;
       case 'audit-log':
         return <ActivityLogsPage />;
+      case 'settings':
+        return <SettingsPage />;
       default:
         return <DashboardPage />;
     }

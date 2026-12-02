@@ -4,13 +4,13 @@ import { MetricCardsGrid } from '../../components/dashboard/MetricCardsGrid';
 import { WeeklyCollectionsChart } from '../../components/dashboard/WeeklyCollectionsChart';
 import { OpenRequestsPanel } from '../../components/dashboard/OpenRequestsPanel';
 import { RecentCollectionsTable } from '../../components/dashboard/RecentCollectionsTable';
-import { dashboardService, INITIAL_DASHBOARD_DATA } from '../../services/dashboardService';
+import { dashboardService, EMPTY_DASHBOARD_DATA } from '../../services/dashboardService';
 import type { AdminDashboardData } from '../../types/dashboard.types';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 
 export const DashboardPage: React.FC = () => {
-  const [dashboardData, setDashboardData] = useState<AdminDashboardData>(INITIAL_DASHBOARD_DATA);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [dashboardData, setDashboardData] = useState<AdminDashboardData>(EMPTY_DASHBOARD_DATA);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const fetchDashboard = () => {
@@ -29,7 +29,7 @@ export const DashboardPage: React.FC = () => {
             ? err.message
             : 'Failed to connect to backend dashboard service.';
         setErrorMessage(msg);
-        setDashboardData(INITIAL_DASHBOARD_DATA);
+        setDashboardData(EMPTY_DASHBOARD_DATA);
         setIsLoading(false);
       });
   };
@@ -42,6 +42,8 @@ export const DashboardPage: React.FC = () => {
       .then((data) => {
         if (!ignore) {
           setDashboardData(data);
+          setErrorMessage(null);
+          setIsLoading(false);
         }
       })
       .catch((err: unknown) => {
@@ -51,7 +53,8 @@ export const DashboardPage: React.FC = () => {
               ? err.message
               : 'Failed to connect to backend dashboard service.';
           setErrorMessage(msg);
-          setDashboardData(INITIAL_DASHBOARD_DATA);
+          setDashboardData(EMPTY_DASHBOARD_DATA);
+          setIsLoading(false);
         }
       });
 
@@ -68,7 +71,7 @@ export const DashboardPage: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <AlertCircle className="size-4 sm:size-5 text-amber-700 shrink-0" />
             <div>
-              <span className="font-semibold">Notice:</span> {errorMessage} Displaying offline cached estate data.
+              <span className="font-semibold">Notice:</span> {errorMessage}
             </div>
           </div>
           <button

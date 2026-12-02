@@ -10,6 +10,7 @@ import {
   Wallet,
   BarChart3,
   Shield,
+  Settings,
   LogOut,
   X,
 } from 'lucide-react';
@@ -45,6 +46,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
     { id: 'settlements', label: 'Settlements', path: '/settlements', icon: Wallet },
     { id: 'reports', label: 'Reports', path: '/reports', icon: BarChart3 },
     { id: 'audit-log', label: 'Audit log', path: '/audit-log', icon: Shield },
+    { id: 'settings', label: 'Settings', path: '/settings', icon: Settings },
   ];
 
   const handleSelect = (item: NavItem) => {
@@ -139,14 +141,23 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
         {/* Bottom User Profile */}
         <div className="self-stretch px-2 pt-3 flex items-center justify-between border-t border-white/10 mt-auto">
-          <div className="flex flex-col justify-start items-start gap-0.5 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('settings');
+              navigate('/settings');
+              if (onCloseMobile) onCloseMobile();
+            }}
+            title="Account & Profile Settings"
+            className="flex flex-col justify-start items-start gap-0.5 overflow-hidden text-left hover:opacity-85 transition-opacity cursor-pointer"
+          >
             <div className="text-white text-xs font-semibold truncate max-w-[140px]">
-              {user?.name || 'Sunil Jayawardena'}
+              {user?.name || 'Administrator'}
             </div>
             <div className="text-emerald-200/70 text-[11px] font-normal">
-              {user?.role || 'Administrator'}
+              {user?.role || 'Admin'}
             </div>
-          </div>
+          </button>
           <button
             type="button"
             onClick={logout}

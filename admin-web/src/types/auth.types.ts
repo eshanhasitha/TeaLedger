@@ -34,3 +34,18 @@ export interface AuthContextType {
   signup: (formData: SignupFormData) => Promise<void>;
   logout: () => void;
 }
+
+export interface CurrentUserProfile {
+  userId: string;
+  fullName: string;
+  phoneNumber: string;
+  role: string;
+  isActive: boolean;
+}
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+  confirmNewPassword: string;
+}
+
