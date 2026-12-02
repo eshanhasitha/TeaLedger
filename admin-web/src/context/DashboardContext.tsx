@@ -10,27 +10,43 @@ import type {
 import type { Farmer } from '../types/farmer.types';
 import type { SettlementSummary } from '../types/settlement.types';
 import type { TeaCollector, CollectorFormData, CollectorStatus } from '../types/collector.types';
-import {
-  INITIAL_SLIPS,
-  INITIAL_REQUESTS,
-  INITIAL_FARMERS,
-  SETTLEMENT_SUMMARY,
-  WEIGHBRIDGE_STATUS,
-} from '../services/mockData';
-import { collectorService, INITIAL_FIGMA_COLLECTORS } from '../services/collectorService';
+import { collectorService } from '../services/collectorService';
+
+const EMPTY_SETTLEMENT_SUMMARY: SettlementSummary = {
+  period: '',
+  totalGrossValue: 0,
+  netFarmerPayout: 0,
+  fertilizerDeduction: 0,
+  cashLoansDeduction: 0,
+  teaPacketsDeduction: 0,
+  factoryGrossMarginPercentage: 0,
+  disbursalDate: '',
+  disbursalStatus: 'Pending',
+  bankPartner: '',
+  unresolvedClaimsCount: 0,
+  unresolvedClaimsAmount: 0,
+};
+
+const EMPTY_WEIGHBRIDGE_STATUS: WeighbridgeStationStatus = {
+  id: 'WB-01',
+  name: 'Factory Weighbridge',
+  capacityPercentage: 0,
+  dehumidifierStatus: 'Standby',
+  optimalTemp: '',
+};
 
 export const DashboardContext = createContext<DashboardContextType | undefined>(undefined);
 
 export const DashboardProvider = ({ children }: { children: ReactNode }) => {
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  
-  const [slips, setSlips] = useState<IntakeSlip[]>(INITIAL_SLIPS);
-  const [requests, setRequests] = useState<UrgentCollectionRequest[]>(INITIAL_REQUESTS);
-  const [farmers, setFarmers] = useState<Farmer[]>(INITIAL_FARMERS);
-  const [collectors, setCollectors] = useState<TeaCollector[]>(INITIAL_FIGMA_COLLECTORS);
-  const [settlement] = useState<SettlementSummary>(SETTLEMENT_SUMMARY);
-  const [stationStatus] = useState<WeighbridgeStationStatus>(WEIGHBRIDGE_STATUS);
+
+  const [slips, setSlips] = useState<IntakeSlip[]>([]);
+  const [requests, setRequests] = useState<UrgentCollectionRequest[]>([]);
+  const [farmers, setFarmers] = useState<Farmer[]>([]);
+  const [collectors, setCollectors] = useState<TeaCollector[]>([]);
+  const [settlement] = useState<SettlementSummary>(EMPTY_SETTLEMENT_SUMMARY);
+  const [stationStatus] = useState<WeighbridgeStationStatus>(EMPTY_WEIGHBRIDGE_STATUS);
   const [isScaleSyncing, setIsScaleSyncing] = useState<boolean>(false);
 
   // Modals state
@@ -42,7 +58,9 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
   const [selectedSlipForReview, setSelectedSlipForReview] = useState<IntakeSlip | null>(null);
   const [selectedSlipForPrint, setSelectedSlipForPrint] = useState<IntakeSlip | null>(null);
-  const [selectedCollectorForDetail, setSelectedCollectorForDetail] = useState<TeaCollector | null>(null);
+  const [selectedCollectorForDetail, setSelectedCollectorForDetail] = useState<TeaCollector | null>(
+    null
+  );
 
   // Toast state
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -61,9 +79,10 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
     }, 4500);
   };
 
-  const addSlip = (slipData: Omit<IntakeSlip, 'id' | 'timestamp' | 'status'> & { status?: IntakeSlip['status'] }) => {
-    const nextSlipNumber = 8921 + slips.length - INITIAL_SLIPS.length + 1;
-    const newId = `SLIP-${nextSlipNumber}`;
+  const addSlip = (
+    slipData: Omit<IntakeSlip, 'id' | 'timestamp' | 'status'> & { status?: IntakeSlip['status'] }
+  ) => {
+    const newId = `SLIP-${Date.now().toString().slice(-4)}`;
     const now = new Date();
     const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -73,14 +92,14 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
       timestamp: timeStr,
       status: slipData.status || 'Verified',
       weighbridgeId: slipData.weighbridgeId || 'WB-01',
-      moisturePercentage: slipData.moisturePercentage || 11.2,
+      moisturePercentage: slipData.moisturePercentage || 0,
     };
 
     setSlips((prev) => [newSlip, ...prev]);
     addToast({
       type: 'success',
-      title: `Intake Slip ${newId} Created`,
-      message: `${newSlip.farmerName} - ${newSlip.netKg} kg (LKR ${newSlip.totalPayable.toLocaleString()}) logged successfully.`,
+      title: `Intake Slip ${newId} Recorded`,
+      message: `${newSlip.farmerName} - ${newSlip.netKg} kg.`,
     });
   };
 
@@ -88,14 +107,9 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
     setSlips((prev) =>
       prev.map((s) => (s.id === id ? { ...s, status: 'Verified' as const } : s))
     );
-    addToast({
-      type: 'success',
-      title: 'Weight Verified',
-      message: `Intake slip ${id} has been verified and passed to factory batch intake.`,
-    });
   };
 
-  const reviewSlip = (id: string, newTareKg: number, newRate = 250.0) => {
+  const reviewSlip = (id: string, newTareKg: number, newRate = 0) => {
     setSlips((prev) =>
       prev.map((s) => {
         if (s.id === id) {
@@ -114,14 +128,11 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
       })
     );
     setSelectedSlipForReview(null);
-    addToast({
-      type: 'info',
-      title: 'Weight Deduction Adjusted',
-      message: `Slip ${id} revised and marked as Verified.`,
-    });
   };
 
-  const addFarmer = (farmerData: Omit<Farmer, 'id' | 'status' | 'joinedDate' | 'totalDeliveredKgMonth'>) => {
+  const addFarmer = (
+    farmerData: Omit<Farmer, 'id' | 'status' | 'joinedDate' | 'totalDeliveredKgMonth'>
+  ) => {
     const newFarmer: Farmer = {
       ...farmerData,
       id: `f-${Date.now()}`,
@@ -130,11 +141,6 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
       totalDeliveredKgMonth: 0,
     };
     setFarmers((prev) => [newFarmer, ...prev]);
-    addToast({
-      type: 'success',
-      title: 'New Grower Registered',
-      message: `${newFarmer.name} (${newFarmer.code}) enrolled under ${newFarmer.division}.`,
-    });
   };
 
   const addCollector = (collectorData: CollectorFormData) => {
@@ -170,14 +176,14 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
         addToast({
           type: 'info',
           title: 'Collector Status Updated',
-          message: `Collector ${id} status set to ${newStatus}.`,
+          message: `Collector status set to ${newStatus}.`,
         });
       })
       .catch((err: unknown) => {
         addToast({
           type: 'error',
           title: 'Update Failed',
-          message: err instanceof Error ? err.message : `Unable to update status for ${id}.`,
+          message: err instanceof Error ? err.message : `Unable to update collector status.`,
         });
       });
   };
@@ -190,29 +196,13 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
           : r
       )
     );
-    addToast({
-      type: 'success',
-      title: 'Collector Assigned',
-      message: `${collector} assigned to pickup ${requestId}.`,
-    });
   };
 
   const triggerScaleSync = () => {
     setIsScaleSyncing(true);
-    addToast({
-      type: 'info',
-      title: 'Syncing Scales...',
-      message: 'Connecting to Weighbridge 01, 02, and 03 digital scale telemetry.',
-    });
-
     setTimeout(() => {
       setIsScaleSyncing(false);
-      addToast({
-        type: 'success',
-        title: 'Scales Synchronized',
-        message: 'All 3 weighbridge scales calibrated and synchronized (Zero drift: 0.02 kg).',
-      });
-    }, 1500);
+    }, 800);
   };
 
   return (
