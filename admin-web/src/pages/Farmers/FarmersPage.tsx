@@ -2,24 +2,23 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, AlertCircle, RefreshCw, X } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
-import { farmerService, INITIAL_FARMERS } from '../../services/farmerService';
+import { farmerService } from '../../services/farmerService';
 import type { Farmer, FarmerStatus } from '../../types/farmer.types';
 
 export const FarmersPage: React.FC = () => {
   const navigate = useNavigate();
   const { addToast } = useDashboard();
 
-  const [farmers, setFarmers] = useState<Farmer[]>(INITIAL_FARMERS);
-  const [totalFarmers, setTotalFarmers] = useState<number>(1428);
+  const [farmers, setFarmers] = useState<Farmer[]>([]);
+  const [totalFarmers, setTotalFarmers] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<FarmerStatus | 'All'>('All');
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const pageSize = 5;
 
-  // Asynchronous fetcher without synchronous setState in effect body
   const fetchFarmers = (search: string, status: FarmerStatus | 'All', page: number) => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -34,7 +33,8 @@ export const FarmersPage: React.FC = () => {
       .catch((err: unknown) => {
         const msg = err instanceof Error ? err.message : 'Failed to fetch farmers from backend.';
         setErrorMessage(msg);
-        setFarmers(INITIAL_FARMERS);
+        setFarmers([]);
+        setTotalFarmers(0);
         setIsLoading(false);
       });
   };
@@ -48,13 +48,17 @@ export const FarmersPage: React.FC = () => {
         if (!ignore) {
           setFarmers(res.items);
           setTotalFarmers(res.total);
+          setErrorMessage(null);
+          setIsLoading(false);
         }
       })
       .catch((err: unknown) => {
         if (!ignore) {
           const msg = err instanceof Error ? err.message : 'Failed to fetch farmers from backend.';
           setErrorMessage(msg);
-          setFarmers(INITIAL_FARMERS);
+          setFarmers([]);
+          setTotalFarmers(0);
+          setIsLoading(false);
         }
       });
 
@@ -63,9 +67,9 @@ export const FarmersPage: React.FC = () => {
     };
   }, [searchQuery, statusFilter, currentPage]);
 
-  const handleExport = async () => {
+  const handleExport = () => {
     try {
-      await farmerService.exportFarmersReport(farmers);
+      farmerService.exportFarmersReport(farmers);
       addToast({
         type: 'success',
         title: 'Farmers Registry Exported',
@@ -90,20 +94,20 @@ export const FarmersPage: React.FC = () => {
       addToast({
         type: 'info',
         title: 'Farmer Status Updated',
-        message: `Farmer ${id} status set to ${nextStatus}.`,
+        message: `Farmer status set to ${nextStatus}.`,
       });
-    } catch {
+    } catch (err: unknown) {
       addToast({
         type: 'error',
         title: 'Update Failed',
-        message: `Could not update status for farmer ${id}.`,
+        message: err instanceof Error ? err.message : `Could not update status for farmer.`,
       });
     }
   };
 
-  const startRecord = (currentPage - 1) * pageSize + 1;
+  const startRecord = totalFarmers === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const endRecord = Math.min(currentPage * pageSize, totalFarmers);
-  const totalPages = Math.ceil(totalFarmers / pageSize);
+  const totalPages = Math.max(1, Math.ceil(totalFarmers / pageSize));
 
   return (
     <div className="w-full p-4 sm:p-6 lg:p-8 flex flex-col justify-start items-start gap-6 font-['Inter',sans-serif]">
@@ -113,7 +117,7 @@ export const FarmersPage: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <AlertCircle className="size-4 sm:size-5 text-amber-700 shrink-0" />
             <div>
-              <span className="font-semibold">Notice:</span> {errorMessage} Displaying offline cached roster.
+              <span className="font-semibold">Error:</span> {errorMessage}
             </div>
           </div>
           <button
@@ -233,23 +237,20 @@ export const FarmersPage: React.FC = () => {
           <div className="min-w-[760px] w-full">
             {/* Table Header */}
             <div className="self-stretch px-5 py-3 bg-surface-muted flex justify-start items-center gap-4 overflow-hidden border-b border-border-default">
-              <div className="w-14 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
-                ID
+              <div className="w-24 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Code
               </div>
               <div className="w-44 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
                 Name
               </div>
-              <div className="w-28 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
-                Area
+              <div className="w-40 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Address / Area
               </div>
               <div className="w-32 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
-                Collector
+                Mobile
               </div>
-              <div className="w-28 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
-                Last collection
-              </div>
-              <div className="w-28 text-right justify-start text-text-secondary text-xs font-semibold font-['Inter']">
-                Advance (LKR)
+              <div className="w-24 text-right justify-start text-text-secondary text-xs font-semibold font-['Inter']">
+                Size (ha)
               </div>
               <div className="flex-1 justify-start text-text-secondary text-xs font-semibold font-['Inter']">
                 Status
@@ -257,7 +258,11 @@ export const FarmersPage: React.FC = () => {
             </div>
 
             {/* Table Rows */}
-            {farmers.length === 0 ? (
+            {isLoading && farmers.length === 0 ? (
+              <div className="p-8 text-center text-text-secondary text-sm">
+                Loading farmers from database...
+              </div>
+            ) : farmers.length === 0 ? (
               <div className="p-8 text-center text-text-secondary text-sm">
                 No farmers found matching your criteria.
               </div>
@@ -267,23 +272,20 @@ export const FarmersPage: React.FC = () => {
                   key={farmer.id}
                   className="self-stretch px-5 py-3 border-b border-border-default flex justify-start items-center gap-4 overflow-hidden hover:bg-slate-50/80 transition-colors"
                 >
-                  <div className="w-14 justify-start text-text-primary text-xs font-normal font-['Inter']">
-                    {farmer.id}
+                  <div className="w-24 justify-start text-text-primary text-xs font-semibold font-['Inter'] truncate">
+                    {farmer.code || farmer.id.slice(0, 8)}
                   </div>
-                  <div className="w-44 justify-start text-text-primary text-xs font-normal font-['Inter'] truncate">
+                  <div className="w-44 justify-start text-text-primary text-xs font-medium font-['Inter'] truncate">
                     {farmer.name}
                   </div>
-                  <div className="w-28 justify-start text-text-primary text-xs font-normal font-['Inter'] truncate">
-                    {farmer.area || farmer.division || 'Block 01'}
+                  <div className="w-40 justify-start text-text-primary text-xs font-normal font-['Inter'] truncate">
+                    {farmer.area || farmer.division || '—'}
                   </div>
                   <div className="w-32 justify-start text-text-primary text-xs font-normal font-['Inter'] truncate">
-                    {farmer.collectorName || 'Nimal Silva'}
+                    {farmer.phone || '—'}
                   </div>
-                  <div className="w-28 justify-start text-text-primary text-xs font-normal font-['Inter']">
-                    {farmer.lastCollectionDate || 'N/A'}
-                  </div>
-                  <div className="w-28 text-right justify-start text-text-primary text-xs font-normal font-['Inter']">
-                    {(farmer.advanceLkr ?? 0).toLocaleString()}
+                  <div className="w-24 text-right justify-start text-text-primary text-xs font-normal font-['Inter'] tabular-nums">
+                    {(farmer.teaLandAcreage ?? 0).toFixed(2)}
                   </div>
                   <div className="flex-1 flex justify-start items-start overflow-hidden">
                     <button
