@@ -28,7 +28,7 @@ export const LoginPage = () => {
 
     const trimmed = identifier.trim();
     if (!trimmed) {
-      setErrorMessage('Please enter your user ID or email.');
+      setErrorMessage('Please enter your phone number.');
       return;
     }
 
@@ -97,16 +97,16 @@ export const LoginPage = () => {
                   htmlFor="user-identifier"
                   className="text-[#17201B] text-xs font-medium"
                 >
-                  User ID or email
+                  Phone number
                 </label>
                 <input
                   id="user-identifier"
-                  type="text"
+                  type="tel"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="admin@estate.example"
+                  placeholder="0771234567"
                   disabled={isLoading}
-                  autoComplete="username"
+                  autoComplete="tel"
                   className="w-full h-11 px-3.5 bg-white rounded-lg border border-[#DCE2DC] focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#E1F4E8] text-[#17201B] placeholder:text-[#56625B]/60 text-sm outline-none transition-all disabled:opacity-50"
                 />
               </div>

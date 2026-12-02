@@ -59,7 +59,10 @@ export async function apiClient<T>(endpoint: string, options?: RequestOptions): 
 
   // Auto-inject Authorization Bearer token when requiresAuth !== false
   if (options?.requiresAuth !== false) {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('tealedger_token') : null;
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('tealedger_token') || localStorage.getItem('tealedger_auth_token')
+        : null;
     if (token && !headers.has('Authorization')) {
       headers.set('Authorization', `Bearer ${token}`);
     }
