@@ -9,13 +9,13 @@ import {
   RefreshCw,
   X,
   Loader2,
+  Plus,
 } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
-import {
-  settlementService,
-  INITIAL_MONTHLY_SETTLEMENTS,
-} from '../../services/settlementService';
+import { settlementService } from '../../services/settlementService';
+import { farmerService } from '../../services/farmerService';
 import type { MonthlySettlementPeriodRow } from '../../types/settlement.types';
+import type { Farmer } from '../../types/farmer.types';
 
 function formatNumber(val: number): string {
   return new Intl.NumberFormat('en-US').format(val);
@@ -24,13 +24,22 @@ function formatNumber(val: number): string {
 export const SettlementsPage: React.FC = () => {
   const { addToast } = useDashboard();
 
-  const [rows, setRows] = useState<MonthlySettlementPeriodRow[]>(INITIAL_MONTHLY_SETTLEMENTS);
-  const [totalCount, setTotalCount] = useState<number>(12);
+  const [rows, setRows] = useState<MonthlySettlementPeriodRow[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedPeriod, setSelectedPeriod] = useState<MonthlySettlementPeriodRow | null>(null);
   const [isFinalizing, setIsFinalizing] = useState<boolean>(false);
+
+  // Create settlement modal state
+  const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
+  const [farmers, setFarmers] = useState<Farmer[]>([]);
+  const [selectedFarmerId, setSelectedFarmerId] = useState<string>('');
+  const [createYear, setCreateYear] = useState<number>(new Date().getFullYear());
+  const [createMonth, setCreateMonth] = useState<number>(new Date().getMonth() + 1);
+  const [loanRepaymentAmount, setLoanRepaymentAmount] = useState<string>('0');
+  const [isCreating, setIsCreating] = useState<boolean>(false);
 
   const pageSize = 4;
 
@@ -49,8 +58,8 @@ export const SettlementsPage: React.FC = () => {
         setErrorMessage(
           err instanceof Error ? err.message : 'Failed to load settlements from backend.'
         );
-        setRows(INITIAL_MONTHLY_SETTLEMENTS);
-        setTotalCount(12);
+        setRows([]);
+        setTotalCount(0);
         setIsLoading(false);
       });
   };
@@ -64,6 +73,8 @@ export const SettlementsPage: React.FC = () => {
         if (!ignore) {
           setRows(res.items);
           setTotalCount(res.totalCount);
+          setErrorMessage(null);
+          setIsLoading(false);
         }
       })
       .catch((err: unknown) => {
@@ -71,8 +82,9 @@ export const SettlementsPage: React.FC = () => {
           setErrorMessage(
             err instanceof Error ? err.message : 'Failed to load settlements from backend.'
           );
-          setRows(INITIAL_MONTHLY_SETTLEMENTS);
-          setTotalCount(12);
+          setRows([]);
+          setTotalCount(0);
+          setIsLoading(false);
         }
       });
 
@@ -81,11 +93,58 @@ export const SettlementsPage: React.FC = () => {
     };
   }, []);
 
-  const totalPages = Math.max(1, Math.ceil(Math.max(totalCount, rows.length) / pageSize));
+  const openCreateModal = () => {
+    setIsCreateOpen(true);
+    if (farmers.length === 0) {
+      farmerService
+        .getFarmers({ page: 1, pageSize: 100 })
+        .then((res) => {
+          setFarmers(res.items);
+          if (res.items.length > 0) {
+            setSelectedFarmerId(res.items[0].id);
+          }
+        })
+        .catch(() => {
+          /* ignore */
+        });
+    }
+  };
+
+  const handleCreateSettlement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFarmerId) return;
+
+    setIsCreating(true);
+    try {
+      await settlementService.createSettlement({
+        farmerId: selectedFarmerId,
+        year: createYear,
+        month: createMonth,
+        loanRepaymentAmount: Math.max(0, Number(loanRepaymentAmount) || 0),
+      });
+      addToast({
+        type: 'success',
+        title: 'Settlement Created',
+        message: 'Farmer settlement generated in database.',
+      });
+      setIsCreateOpen(false);
+      loadSettlements();
+    } catch (err: unknown) {
+      addToast({
+        type: 'error',
+        title: 'Create Settlement Failed',
+        message: err instanceof Error ? err.message : 'Unable to create settlement.',
+      });
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const displayedTotal = rows.length || totalCount;
+  const totalPages = Math.max(1, Math.ceil(displayedTotal / pageSize));
   const pagedRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const startEntry = rows.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-  const endEntry = Math.min(currentPage * pageSize, Math.max(totalCount, rows.length));
-  const displayedTotal = Math.max(totalCount, rows.length);
+  const endEntry = Math.min(currentPage * pageSize, displayedTotal);
 
   const handleExportCsv = () => {
     settlementService.exportSettlementsCSV(rows);
@@ -130,14 +189,25 @@ export const SettlementsPage: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-text-primary bg-surface-card border border-border-default rounded-lg hover:bg-surface-muted transition-colors self-start sm:self-auto shadow-xs cursor-pointer"
-        >
-          <Download className="w-4 h-4 text-text-secondary" />
-          Export CSV
-        </button>
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-text-primary bg-surface-card border border-border-default rounded-lg hover:bg-surface-muted transition-colors shadow-xs cursor-pointer"
+          >
+            <Download className="w-4 h-4 text-text-secondary" />
+            Export CSV
+          </button>
+
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-text-on-primary bg-brand-primary rounded-lg hover:bg-brand-primary-hover transition-colors shadow-xs cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Create settlement
+          </button>
+        </div>
       </div>
 
       {/* Error Banner */}
@@ -145,7 +215,7 @@ export const SettlementsPage: React.FC = () => {
         <div className="bg-status-error-bg border border-status-error-text/20 text-status-error-text rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{errorMessage} (Showing fallback sample periods.)</span>
+            <span>{errorMessage}</span>
           </div>
           <button
             type="button"
@@ -167,7 +237,7 @@ export const SettlementsPage: React.FC = () => {
           {isLoading && (
             <span className="inline-flex items-center gap-1.5 text-xs text-text-muted">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              Refreshing
+              Loading
             </span>
           )}
         </div>
@@ -186,10 +256,16 @@ export const SettlementsPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle text-sm">
-              {pagedRows.length === 0 ? (
+              {isLoading && pagedRows.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-10 px-5 text-center text-text-muted">
-                    No settlement periods found.
+                    Loading settlements from database...
+                  </td>
+                </tr>
+              ) : pagedRows.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-10 px-5 text-center text-text-muted">
+                    No settlement periods recorded yet.
                   </td>
                 </tr>
               ) : (
@@ -274,7 +350,7 @@ export const SettlementsPage: React.FC = () => {
             )}
             <button
               type="button"
-              disabled={currentPage >= totalPages || rows.length <= pageSize}
+              disabled={currentPage >= totalPages}
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               aria-label="Next page"
               className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border-default text-text-secondary hover:bg-surface-muted disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
@@ -363,6 +439,115 @@ export const SettlementsPage: React.FC = () => {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Create Settlement Modal */}
+      {isCreateOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleCreateSettlement}
+            className="bg-surface-card border border-border-default rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-bold text-text-primary">Create farmer settlement</h3>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Generate a monthly draft settlement from verified collections
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCreateOpen(false)}
+                className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-muted cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-text-muted mb-1">Farmer *</label>
+              <select
+                required
+                value={selectedFarmerId}
+                onChange={(e) => setSelectedFarmerId(e.target.value)}
+                className="w-full bg-surface-card border border-border-default rounded-lg px-3 py-2 text-sm text-text-primary"
+              >
+                {farmers.length === 0 ? (
+                  <option value="">No farmers loaded</option>
+                ) : (
+                  farmers.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name} ({f.code})
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-text-muted mb-1">Year *</label>
+                <input
+                  type="number"
+                  min={2020}
+                  max={2100}
+                  required
+                  value={createYear}
+                  onChange={(e) => setCreateYear(Number(e.target.value))}
+                  className="w-full bg-surface-card border border-border-default rounded-lg px-3 py-2 text-sm text-text-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-text-muted mb-1">Month *</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  required
+                  value={createMonth}
+                  onChange={(e) => setCreateMonth(Number(e.target.value))}
+                  className="w-full bg-surface-card border border-border-default rounded-lg px-3 py-2 text-sm text-text-primary"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-text-muted mb-1">
+                Loan repayment amount (LKR)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={loanRepaymentAmount}
+                onChange={(e) => setLoanRepaymentAmount(e.target.value)}
+                className="w-full bg-surface-card border border-border-default rounded-lg px-3 py-2 text-sm text-text-primary"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsCreateOpen(false)}
+                className="px-4 py-2 text-sm font-medium text-text-secondary border border-border-default rounded-lg hover:bg-surface-muted cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isCreating || !selectedFarmerId}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-text-on-primary bg-brand-primary rounded-lg hover:bg-brand-primary-hover disabled:opacity-50 cursor-pointer"
+              >
+                {isCreating && <Loader2 className="w-4 h-4 animate-spin" />}
+                Generate settlement
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

@@ -7,67 +7,6 @@ import type {
   SettlementHistoryResponse,
 } from '../types/settlement.types';
 
-export const INITIAL_MONTHLY_SETTLEMENTS: MonthlySettlementPeriodRow[] = [
-  {
-    id: '2026-10',
-    year: 2026,
-    month: 10,
-    periodLabel: 'October 2026',
-    farmersCount: 1428,
-    verifiedKg: 84320,
-    grossLkr: 8432000,
-    netPayableLkr: 5840200,
-    finalizedOnLabel: '—',
-    status: 'Draft',
-    settlementIds: [],
-    draftSettlementIds: [],
-  },
-  {
-    id: '2026-09',
-    year: 2026,
-    month: 9,
-    periodLabel: 'September 2026',
-    farmersCount: 1419,
-    verifiedKg: 81200,
-    grossLkr: 7714000,
-    netPayableLkr: 5310450,
-    finalizedOnLabel: '3 Oct 2026',
-    status: 'Finalized',
-    settlementIds: [],
-    draftSettlementIds: [],
-  },
-  {
-    id: '2026-08',
-    year: 2026,
-    month: 8,
-    periodLabel: 'August 2026',
-    farmersCount: 1405,
-    verifiedKg: 76540,
-    grossLkr: 7041680,
-    netPayableLkr: 4890120,
-    finalizedOnLabel: '2 Sep 2026',
-    status: 'Finalized',
-    settlementIds: [],
-    draftSettlementIds: [],
-  },
-  {
-    id: '2026-07',
-    year: 2026,
-    month: 7,
-    periodLabel: 'July 2026',
-    farmersCount: 1392,
-    verifiedKg: 72180,
-    grossLkr: 6640560,
-    netPayableLkr: 4612800,
-    finalizedOnLabel: '2 Aug 2026',
-    status: 'Finalized',
-    settlementIds: [],
-    draftSettlementIds: [],
-  },
-];
-
-let monthlySettlementsStore: MonthlySettlementPeriodRow[] = [...INITIAL_MONTHLY_SETTLEMENTS];
-
 const MONTH_NAMES = [
   'January',
   'February',
@@ -154,14 +93,6 @@ export const settlementService = {
     month?: number;
     status?: string;
   }): Promise<SettlementHistoryResponse> {
-    if (import.meta.env.VITE_USE_MOCK === 'true') {
-      return {
-        items: [...monthlySettlementsStore],
-        totalCount: 12,
-        rawSettlements: [],
-      };
-    }
-
     const raw = await apiClient.get<BackendSettlementDto[]>('/settlements/admin', {
       params: {
         year: filters?.year,
@@ -188,21 +119,6 @@ export const settlementService = {
   },
 
   async finalizePeriod(row: MonthlySettlementPeriodRow): Promise<void> {
-    if (import.meta.env.VITE_USE_MOCK === 'true') {
-      const todayLabel = formatDateShort(new Date().toISOString());
-      monthlySettlementsStore = monthlySettlementsStore.map((item) =>
-        item.id === row.id
-          ? {
-              ...item,
-              status: 'Finalized',
-              finalizedOnLabel: todayLabel,
-              draftSettlementIds: [],
-            }
-          : item
-      );
-      return;
-    }
-
     for (const id of row.draftSettlementIds) {
       await apiClient.post<BackendSettlementDto>(`/settlements/${id}/pay`);
     }
