@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,7 +8,12 @@ import '../features/farmer/dashboard/farmer_dashboard_screen.dart';
 import '../features/collector/dashboard/collector_dashboard_screen.dart';
 import '../shared/widgets/app_loading.dart';
 import '../shared/widgets/dashboard_section_placeholder.dart';
+import '../shared/widgets/dashboard_shell.dart';
 import '../features/farmer/tea_ready/tea_ready_screen.dart';
+import '../features/farmer/profile/farmer_profile_screen.dart';
+import '../features/collector/profile/collector_profile_screen.dart';
+import '../features/authentication/presentation/change_password_screen.dart';
+import '../features/collector/collection_requests/collection_request_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authControllerProvider);
@@ -46,95 +50,134 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (context, state) => const AppLoading()),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
 
-      GoRoute(
-        path: '/farmer',
-        builder: (context, state) => const FarmerDashboardScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return FarmerShellScaffold(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/farmer',
+                builder: (context, state) => const FarmerDashboardScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/farmer/passbook',
+                builder: (context, state) => const DashboardSectionPlaceholder(
+                  title: 'Digital Passbook',
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/farmer/earnings',
+                builder: (context, state) =>
+                    const DashboardSectionPlaceholder(title: 'Earnings'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/farmer/finance',
+                builder: (context, state) =>
+                    const DashboardSectionPlaceholder(title: 'Finance'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/farmer/settlement',
+                builder: (context, state) =>
+                    const DashboardSectionPlaceholder(title: 'Settlements'),
+              ),
+            ],
+          ),
+        ],
       ),
+
       GoRoute(
         path: '/farmer/tea-ready',
         builder: (context, state) => const TeaReadyScreen(),
       ),
       GoRoute(
-        path: '/farmer/passbook',
-        builder: (context, state) =>
-            _farmerSection(context, auth, 'Digital Passbook', 1),
+        path: '/farmer/profile',
+        builder: (context, state) => const FarmerProfileScreen(),
       ),
-      GoRoute(
-        path: '/farmer/earnings',
-        builder: (context, state) =>
-            _farmerSection(context, auth, 'Earnings', 2),
-      ),
-      GoRoute(
-        path: '/farmer/finance',
-        builder: (context, state) =>
-            _farmerSection(context, auth, 'Finance', 3),
-      ),
-      GoRoute(
-        path: '/farmer/settlement',
-        builder: (context, state) =>
-            _farmerSection(context, auth, 'Settlements', 4),
+
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return CollectorShellScaffold(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/collector',
+                builder: (context, state) => const CollectorDashboardScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/collector/farmers',
+                builder: (context, state) =>
+                    const DashboardSectionPlaceholder(title: 'My Farmers'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/collector/finance',
+                builder: (context, state) =>
+                    const DashboardSectionPlaceholder(title: 'Finance'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/collector/settlement',
+                builder: (context, state) =>
+                    const DashboardSectionPlaceholder(title: 'Settlements'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/collector/reports',
+                builder: (context, state) =>
+                    const DashboardSectionPlaceholder(title: 'Reports'),
+              ),
+            ],
+          ),
+        ],
       ),
 
       GoRoute(
-        path: '/collector',
-        builder: (context, state) => const CollectorDashboardScreen(),
+        path: '/collector/requests',
+        builder: (context, state) => const CollectionRequestScreen(),
       ),
+
       GoRoute(
-        path: '/collector/farmers',
-        builder: (context, state) =>
-            _collectorSection(context, auth, 'My Farmers', 1),
+        path: '/collector/profile',
+        builder: (context, state) => const CollectorProfileScreen(),
       ),
+
       GoRoute(
-        path: '/collector/finance',
-        builder: (context, state) =>
-            _collectorSection(context, auth, 'Finance', 2),
-      ),
-      GoRoute(
-        path: '/collector/settlement',
-        builder: (context, state) =>
-            _collectorSection(context, auth, 'Settlements', 3),
-      ),
-      GoRoute(
-        path: '/collector/reports',
-        builder: (context, state) =>
-            _collectorSection(context, auth, 'Reports', 4),
+        path: '/account/change-password',
+        builder: (context, state) => const ChangePasswordScreen(),
       ),
     ],
   );
 });
-
-DashboardSectionPlaceholder _farmerSection(
-  BuildContext context,
-  AuthController auth,
-  String title,
-  int selectedIndex,
-) {
-  return DashboardSectionPlaceholder(
-    title: title,
-    roleLabel: 'Farmer Portal',
-    fullName: auth.user?.fullName ?? 'Farmer',
-    items: FarmerDashboardScreen.navItems,
-    selectedIndex: selectedIndex,
-    onNavigation: (index) {
-      context.go(FarmerDashboardScreen.navItems[index].route);
-    },
-  );
-}
-
-DashboardSectionPlaceholder _collectorSection(
-  BuildContext context,
-  AuthController auth,
-  String title,
-  int selectedIndex,
-) {
-  return DashboardSectionPlaceholder(
-    title: title,
-    roleLabel: 'Collector Portal',
-    fullName: auth.user?.fullName ?? 'Collector',
-    items: CollectorDashboardScreen.navItems,
-    selectedIndex: selectedIndex,
-    onNavigation: (index) {
-      context.go(CollectorDashboardScreen.navItems[index].route);
-    },
-  );
-}
