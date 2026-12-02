@@ -8,7 +8,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
-import { activityLogService, INITIAL_AUDIT_LOGS } from '../../services/activityLogService';
+import { activityLogService } from '../../services/activityLogService';
 import type { AuditLogCategory, AuditLogEntry } from '../../types/activityLog.types';
 
 const CATEGORY_TABS: AuditLogCategory[] = [
@@ -26,16 +26,18 @@ function formatNumber(val: number): string {
 export const ActivityLogsPage: React.FC = () => {
   const { addToast } = useDashboard();
 
-  const [logs, setLogs] = useState<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
-  const [totalCount, setTotalCount] = useState<number>(2310);
+  const [logs, setLogs] = useState<AuditLogEntry[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeCategory, setActiveCategory] = useState<AuditLogCategory>('All');
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
 
   const pageSize = 5;
 
   const refreshLogs = (search: string, category: AuditLogCategory, page: number) => {
+    setIsLoading(true);
     setNoticeMessage(null);
 
     activityLogService
@@ -43,23 +45,17 @@ export const ActivityLogsPage: React.FC = () => {
       .then((res) => {
         setLogs(res.items);
         setTotalCount(res.totalCount);
+        setIsLoading(false);
       })
-      .catch(() => {
-        const query = search.trim().toLowerCase();
-        const fallbackFiltered = INITIAL_AUDIT_LOGS.filter((entry) => {
-          const matchesCat = category === 'All' || entry.category === category;
-          if (!matchesCat) return false;
-          if (!query) return true;
-          return (
-            entry.userName.toLowerCase().includes(query) ||
-            entry.recordLabel.toLowerCase().includes(query) ||
-            entry.action.toLowerCase().includes(query) ||
-            entry.details.toLowerCase().includes(query)
-          );
-        });
-        setLogs(fallbackFiltered.slice((page - 1) * pageSize, page * pageSize));
-        setTotalCount(!query && category === 'All' ? 2310 : fallbackFiltered.length);
-        setNoticeMessage('Showing sample audit entries (backend audit endpoint not yet active).');
+      .catch((err: unknown) => {
+        setLogs([]);
+        setTotalCount(0);
+        setNoticeMessage(
+          err instanceof Error
+            ? `${err.message} (Ensure GET /api/admin/activity-logs is deployed on the backend.)`
+            : 'Unable to load audit logs from the backend.'
+        );
+        setIsLoading(false);
       });
   };
 
@@ -78,25 +74,19 @@ export const ActivityLogsPage: React.FC = () => {
           setLogs(res.items);
           setTotalCount(res.totalCount);
           setNoticeMessage(null);
+          setIsLoading(false);
         }
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (!ignore) {
-          const query = searchQuery.trim().toLowerCase();
-          const fallbackFiltered = INITIAL_AUDIT_LOGS.filter((entry) => {
-            const matchesCat = activeCategory === 'All' || entry.category === activeCategory;
-            if (!matchesCat) return false;
-            if (!query) return true;
-            return (
-              entry.userName.toLowerCase().includes(query) ||
-              entry.recordLabel.toLowerCase().includes(query) ||
-              entry.action.toLowerCase().includes(query) ||
-              entry.details.toLowerCase().includes(query)
-            );
-          });
-          setLogs(fallbackFiltered.slice((currentPage - 1) * pageSize, currentPage * pageSize));
-          setTotalCount(!query && activeCategory === 'All' ? 2310 : fallbackFiltered.length);
-          setNoticeMessage('Showing sample audit entries (backend audit endpoint not yet active).');
+          setLogs([]);
+          setTotalCount(0);
+          setNoticeMessage(
+            err instanceof Error
+              ? `${err.message} (Ensure GET /api/admin/activity-logs is deployed on the backend.)`
+              : 'Unable to load audit logs from the backend.'
+          );
+          setIsLoading(false);
         }
       });
 
@@ -180,7 +170,7 @@ export const ActivityLogsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Offline/Endpoint Notice Banner */}
+      {/* Backend Status Banner */}
       {noticeMessage && (
         <div className="bg-status-warning-bg border border-status-warning-text/20 text-status-warning-text rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
           <div className="flex items-center gap-2">
@@ -212,10 +202,16 @@ export const ActivityLogsPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle text-sm">
-              {logs.length === 0 ? (
+              {isLoading && logs.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-10 px-5 text-center text-text-muted">
-                    No audit entries match your search.
+                    Loading audit log from backend...
+                  </td>
+                </tr>
+              ) : logs.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-10 px-5 text-center text-text-muted">
+                    No audit entries found.
                   </td>
                 </tr>
               ) : (

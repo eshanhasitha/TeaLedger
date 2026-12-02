@@ -10,12 +10,14 @@ export const RecentCollectionsTable: React.FC<RecentCollectionsTableProps> = ({
   collections,
   totalCount,
 }) => {
+  const safeCollections = Array.isArray(collections) ? collections : [];
+  const safeTotal = typeof totalCount === 'number' ? totalCount : safeCollections.length;
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 5;
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const totalPages = Math.max(1, Math.ceil(safeTotal / pageSize));
 
-  const startRecord = (currentPage - 1) * pageSize + 1;
-  const endRecord = Math.min(currentPage * pageSize, totalCount);
+  const startRecord = safeTotal === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const endRecord = Math.min(currentPage * pageSize, safeTotal);
 
   const renderStatusBadge = (status: DashboardCollectionSlip['status']) => {
     switch (status) {
@@ -63,26 +65,34 @@ export const RecentCollectionsTable: React.FC<RecentCollectionsTableProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#DCE2DC] text-[13px] text-[#17201B]">
-              {collections.map((slip) => (
-                <tr key={slip.id} className="hover:bg-[#F4F6F3]/60 transition-colors">
-                  <td className="py-3 px-5 font-medium">{slip.id}</td>
-                  <td className="py-3 px-4">{slip.farmerName}</td>
-                  <td className="py-3 px-4">{slip.collectorName}</td>
-                  <td className="py-3 px-4 text-right tabular-nums">{slip.grossKg.toFixed(2)}</td>
-                  <td className="py-3 px-4 text-right tabular-nums">
-                    {slip.reductionsKg < 0 ? `−${Math.abs(slip.reductionsKg).toFixed(2)}` : '0.00'}
+              {safeCollections.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-8 px-5 text-center text-xs text-[#56625B]">
+                    No recent collections recorded yet.
                   </td>
-                  <td className="py-3 px-4 text-right font-semibold tabular-nums">{slip.finalKg.toFixed(2)}</td>
-                  <td className="py-3 px-5">{renderStatusBadge(slip.status)}</td>
                 </tr>
-              ))}
+              ) : (
+                safeCollections.map((slip) => (
+                  <tr key={slip.id} className="hover:bg-[#F4F6F3]/60 transition-colors">
+                    <td className="py-3 px-5 font-medium">{slip.id}</td>
+                    <td className="py-3 px-4">{slip.farmerName}</td>
+                    <td className="py-3 px-4">{slip.collectorName}</td>
+                    <td className="py-3 px-4 text-right tabular-nums">{Number(slip.grossKg || 0).toFixed(2)}</td>
+                    <td className="py-3 px-4 text-right tabular-nums">
+                      {slip.reductionsKg < 0 ? `−${Math.abs(slip.reductionsKg).toFixed(2)}` : '0.00'}
+                    </td>
+                    <td className="py-3 px-4 text-right font-semibold tabular-nums">{Number(slip.finalKg || 0).toFixed(2)}</td>
+                    <td className="py-3 px-5">{renderStatusBadge(slip.status)}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
 
         <div className="px-5 py-3 flex justify-between items-center gap-2 border-t border-[#DCE2DC] bg-white">
           <div className="text-[#56625B] text-xs">
-            Showing {startRecord}–{endRecord} of {totalCount}
+            Showing {startRecord}–{endRecord} of {safeTotal}
           </div>
           <div className="flex items-center gap-2">
             <button

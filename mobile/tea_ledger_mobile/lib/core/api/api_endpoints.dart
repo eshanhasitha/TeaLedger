@@ -1,3 +1,4 @@
+
 class ApiEndpoints {
   ApiEndpoints._();
 
@@ -9,7 +10,14 @@ class ApiEndpoints {
   static const String farmerDashboard = '/api/dashboard/farmer';
   static const String collectorDashboard = '/api/dashboard/collector';
 
-  // Farmer tea-ready requests
+  // Farmer tea-ready requests.
   static const String createTeaReadyRequest = '/api/collection-requests';
   static const String myTeaReadyRequests = '/api/collection-requests/my';
+
+  // Collector collection requests.
+  static const String collectorCollectionRequests =
+      '/api/collection-requests/collector';
+
+  static String decideCollectionRequest(String id) =>
+      '/api/collection-requests/$id/decision';
 }

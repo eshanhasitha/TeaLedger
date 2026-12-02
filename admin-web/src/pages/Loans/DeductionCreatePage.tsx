@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronDown, AlertCircle, Loader2 } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
 import { useAuth } from '../../hooks/useAuth';
-import { farmerService, INITIAL_FARMERS } from '../../services/farmerService';
+import { ApiError } from '../../services/api';
+import { farmerService } from '../../services/farmerService';
 import { deductionService } from '../../services/deductionService';
 import type { Farmer } from '../../types/farmer.types';
 
@@ -19,12 +20,12 @@ export const DeductionCreatePage: React.FC = () => {
   const { addToast } = useDashboard();
   const { user } = useAuth();
 
-  const [farmers, setFarmers] = useState<Farmer[]>(INITIAL_FARMERS);
-  const [selectedFarmerId, setSelectedFarmerId] = useState<string>(INITIAL_FARMERS[0].id);
+  const [farmers, setFarmers] = useState<Farmer[]>([]);
+  const [selectedFarmerId, setSelectedFarmerId] = useState<string>('');
   const [categoryLabel, setCategoryLabel] = useState<string>('Materials (fertilizer)');
   const [amountInput, setAmountInput] = useState<string>('1800');
-  const [dateInput, setDateInput] = useState<string>('2026-10-10');
-  const [referenceCode] = useState<string>('D-5021');
+  const [dateInput, setDateInput] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [referenceCode] = useState<string>('D-AUTO');
   const [reason, setReason] = useState<string>('');
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -34,15 +35,19 @@ export const DeductionCreatePage: React.FC = () => {
     let ignore = false;
 
     farmerService
-      .getFarmers({ page: 1, pageSize: 50 })
+      .getFarmers({ page: 1, pageSize: 100 })
       .then((res) => {
         if (!ignore && res.items.length > 0) {
           setFarmers(res.items);
           setSelectedFarmerId(res.items[0].id);
         }
       })
-      .catch(() => {
-        /* fallback to initial farmers */
+      .catch((err: unknown) => {
+        if (!ignore) {
+          setErrorMessage(
+            err instanceof Error ? err.message : 'Failed to load farmers from database.'
+          );
+        }
       });
 
     return () => {
@@ -50,13 +55,18 @@ export const DeductionCreatePage: React.FC = () => {
     };
   }, []);
 
-  const estimatedNetBefore = 53500;
+  const estimatedNetBefore = 0;
   const amountValue = Math.max(0, Number(amountInput.replace(/,/g, '')) || 0);
   const estimatedNetAfter = Math.max(0, estimatedNetBefore - amountValue);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (!selectedFarmerId) {
+      setErrorMessage('Please select a farmer from the database.');
+      return;
+    }
 
     if (amountValue <= 0) {
       setErrorMessage('Please enter a valid positive deduction amount.');
@@ -80,7 +90,7 @@ export const DeductionCreatePage: React.FC = () => {
         occurredAt: dateInput,
         referenceCode,
         reason,
-        postedBy: user?.name ? `${user.name.split(' ')[0]} J.` : 'Sunil J.',
+        postedBy: user?.name || 'Admin',
       });
 
       addToast({
@@ -91,7 +101,12 @@ export const DeductionCreatePage: React.FC = () => {
 
       navigate('/deductions?tab=deductions');
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to post deduction.';
+      const msg =
+        err instanceof ApiError && err.status === 403
+          ? 'The backend currently restricts deduction posting (POST /api/deductions/farmers/{id}) to Collector accounts.'
+          : err instanceof Error
+          ? err.message
+          : 'Failed to post deduction.';
       setErrorMessage(msg);
       addToast({
         type: 'error',

@@ -49,6 +49,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setIsLoading(true);
     try {
       const { user: loggedUser, token: authToken } = await authService.login(credentials);
+      try {
+        localStorage.setItem(TOKEN_KEY, authToken);
+        localStorage.setItem('tealedger_auth_token', authToken);
+        localStorage.setItem(USER_KEY, JSON.stringify(loggedUser));
+        localStorage.setItem('tealedger_auth_user', JSON.stringify(loggedUser));
+      } catch (storageErr: unknown) {
+        console.error('Failed to persist auth state to localStorage', storageErr);
+      }
       setUser(loggedUser);
       setToken(authToken);
     } finally {
@@ -89,6 +97,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const mockJwt = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${btoa(
         JSON.stringify({ sub: newUser.id, role: newUser.role, exp: Date.now() + 86400000 })
       )}.tealedger_signature_${Math.random().toString(36).substring(2)}`;
+
+      try {
+        localStorage.setItem(TOKEN_KEY, mockJwt);
+        localStorage.setItem('tealedger_auth_token', mockJwt);
+        localStorage.setItem(USER_KEY, JSON.stringify(newUser));
+        localStorage.setItem('tealedger_auth_user', JSON.stringify(newUser));
+      } catch (storageErr: unknown) {
+        console.error('Failed to persist signup state to localStorage', storageErr);
+      }
 
       setUser(newUser);
       setToken(mockJwt);

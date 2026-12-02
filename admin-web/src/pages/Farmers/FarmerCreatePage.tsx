@@ -1,45 +1,57 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, AlertCircle, Loader2 } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
 import { farmerService } from '../../services/farmerService';
+import { collectorService } from '../../services/collectorService';
 import type { FarmerStatus } from '../../types/farmer.types';
-
-const AREA_OPTIONS = [
-  'Highland Block 03',
-  'Highland Block 04',
-  'Highland Block 05',
-  'Maskeliya Block 01',
-  'Norwood Block 02',
-  'Bogawantalawa Block 01',
-];
-
-const COLLECTOR_OPTIONS = [
-  { label: 'Nimal Silva (C-02)', name: 'Nimal Silva', id: 'COL-402' },
-  { label: 'Rohan Dias (C-04)', name: 'Rohan Dias', id: 'COL-404' },
-  { label: 'Saman Kumara (C-01)', name: 'Saman Kumara', id: 'COL-401' },
-  { label: 'Sunil Bandara (C-03)', name: 'Sunil Bandara', id: 'COL-403' },
-];
+import type { TeaCollector } from '../../types/collector.types';
 
 export const FarmerCreatePage: React.FC = () => {
   const navigate = useNavigate();
   const { addToast } = useDashboard();
 
-  // Form State
-  const [fullName, setFullName] = useState<string>('Kamal Perera');
-  const [mobileNumber, setMobileNumber] = useState<string>('077 123 4567');
-  const [area, setArea] = useState<string>('Highland Block 03');
-  const [selectedCollector, setSelectedCollector] = useState<string>('Nimal Silva (C-02)');
+  const [collectors, setCollectors] = useState<TeaCollector[]>([]);
+
+  // Form State (aligned to RegisterRequest + CreateFarmerRequest)
+  const [fullName, setFullName] = useState<string>('');
+  const [mobileNumber, setMobileNumber] = useState<string>('');
+  const [password, setPassword] = useState<string>('');
+  const [farmerCode, setFarmerCode] = useState<string>('');
+  const [address, setAddress] = useState<string>('');
+  const [farmSizeHectares, setFarmSizeHectares] = useState<string>('1.5');
+  const [selectedCollectorId, setSelectedCollectorId] = useState<string>('');
   const [status, setStatus] = useState<FarmerStatus>('Active');
 
-  // Validation State
   const [isTouched, setIsTouched] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // 10-digit Sri Lankan mobile number validation (e.g. 0771234567, 0712345678)
+  useEffect(() => {
+    let ignore = false;
+
+    collectorService
+      .getCollectors()
+      .then((list) => {
+        if (!ignore) {
+          setCollectors(list);
+          if (list.length > 0) {
+            setSelectedCollectorId(list[0].id);
+          }
+        }
+      })
+      .catch(() => {
+        /* collectors list optional for farmer creation */
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
   const rawDigits = mobileNumber.replace(/\D/g, '');
-  const isMobileValid = rawDigits.length === 10 || (rawDigits.length === 9 && !mobileNumber.startsWith('0'));
+  const isMobileValid =
+    rawDigits.length === 10 || (rawDigits.length === 9 && !mobileNumber.startsWith('0'));
   const showMobileError = isTouched && (!mobileNumber.trim() || !isMobileValid);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -47,8 +59,8 @@ export const FarmerCreatePage: React.FC = () => {
     setIsTouched(true);
     setErrorMessage(null);
 
-    if (!fullName.trim()) {
-      setErrorMessage('Full name is required.');
+    if (!fullName.trim() || fullName.trim().length < 2) {
+      setErrorMessage('Full name must be at least 2 characters.');
       return;
     }
 
@@ -57,31 +69,51 @@ export const FarmerCreatePage: React.FC = () => {
       return;
     }
 
+    if (password.trim().length < 8) {
+      setErrorMessage('Account password must be at least 8 characters.');
+      return;
+    }
+
+    if (farmerCode.trim().length < 3) {
+      setErrorMessage('Farmer code must be at least 3 characters (e.g. TR-1001).');
+      return;
+    }
+
+    if (address.trim().length < 5) {
+      setErrorMessage('Address / area must be at least 5 characters.');
+      return;
+    }
+
+    const parsedSize = Number(farmSizeHectares);
+    if (!Number.isFinite(parsedSize) || parsedSize < 0.01) {
+      setErrorMessage('Farm size (hectares) must be greater than 0.01.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      const collectorObj = COLLECTOR_OPTIONS.find((c) => c.label === selectedCollector);
-      const collectorName = collectorObj?.name || 'Nimal Silva';
-
-      await farmerService.createFarmer({
-        name: fullName.trim(),
-        phone: mobileNumber.trim(),
-        area,
-        division: area.split(' ')[0] || 'Highland',
-        collectorName,
+      const created = await farmerService.createFarmer({
+        fullName: fullName.trim(),
+        phoneNumber: mobileNumber.trim(),
+        password: password.trim(),
+        farmerCode: farmerCode.trim(),
+        address: address.trim(),
+        farmSizeHectares: parsedSize,
+        collectorId: selectedCollectorId || undefined,
         status,
-        advanceLkr: 0,
       });
 
       addToast({
         type: 'success',
         title: 'Farmer Account Created',
-        message: `${fullName} enrolled under ${area} and assigned to ${collectorName}.`,
+        message: `${created.name} (${created.code}) saved to database.`,
       });
 
       navigate('/farmers');
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to register farmer. Please try again.';
+      const msg =
+        err instanceof Error ? err.message : 'Failed to register farmer. Please try again.';
       setErrorMessage(msg);
     } finally {
       setIsSubmitting(false);
@@ -100,9 +132,9 @@ export const FarmerCreatePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Backend / Validation Error Alert */}
+      {/* Error Alert */}
       {errorMessage && (
-        <div className="self-stretch rounded-xl border border-rose-200 bg-rose-50/90 p-4 text-xs sm:text-sm text-rose-800 flex items-start gap-2.5 animate-in fade-in duration-150">
+        <div className="self-stretch rounded-xl border border-rose-200 bg-rose-50/90 p-4 text-xs sm:text-sm text-rose-800 flex items-start gap-2.5">
           <AlertCircle className="size-4 sm:size-5 text-rose-600 shrink-0 mt-0.5" />
           <div className="flex-1 font-medium">{errorMessage}</div>
         </div>
@@ -119,7 +151,6 @@ export const FarmerCreatePage: React.FC = () => {
 
         {/* Row 1: Full name & Mobile number */}
         <div className="self-stretch flex flex-col sm:flex-row justify-start items-start gap-5 overflow-hidden">
-          {/* Full Name */}
           <div className="flex-1 w-full flex flex-col justify-start items-start gap-1.5 overflow-hidden">
             <label
               htmlFor="farmer-name"
@@ -140,7 +171,6 @@ export const FarmerCreatePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Mobile Number */}
           <div className="flex-1 w-full flex flex-col justify-start items-start gap-1.5 overflow-hidden">
             <label
               htmlFor="farmer-phone"
@@ -165,7 +195,7 @@ export const FarmerCreatePage: React.FC = () => {
                   setMobileNumber(e.target.value);
                   if (!isTouched) setIsTouched(true);
                 }}
-                placeholder="077 123 4567"
+                placeholder="0771234567"
                 className="flex-1 justify-start text-text-primary text-sm sm:text-base font-medium font-['Inter'] bg-transparent border-none outline-none focus:ring-0"
               />
             </div>
@@ -177,66 +207,114 @@ export const FarmerCreatePage: React.FC = () => {
           </div>
         </div>
 
-        {/* Row 2: Farmer ID & Area / block */}
+        {/* Row 2: Farmer Code & Password */}
         <div className="self-stretch flex flex-col sm:flex-row justify-start items-start gap-5 overflow-hidden">
-          {/* Farmer ID (Auto assigned) */}
           <div className="flex-1 w-full flex flex-col justify-start items-start gap-1.5 overflow-hidden">
-            <label className="self-stretch justify-start text-text-secondary text-xs font-medium font-['Inter']">
-              Farmer ID
+            <label
+              htmlFor="farmer-code"
+              className="self-stretch justify-start text-text-secondary text-xs font-medium font-['Inter']"
+            >
+              Farmer code *
             </label>
-            <div className="self-stretch px-3.5 py-3 bg-surface-muted rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default flex justify-start items-center overflow-hidden">
-              <span className="flex-1 justify-start text-text-secondary text-sm sm:text-base font-normal font-['Inter'] select-none">
-                Assigned automatically on save
-              </span>
+            <div className="self-stretch px-3.5 py-3 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default focus-within:outline-brand-primary flex justify-start items-center overflow-hidden transition-all">
+              <input
+                id="farmer-code"
+                type="text"
+                required
+                value={farmerCode}
+                onChange={(e) => setFarmerCode(e.target.value)}
+                placeholder="e.g. TR-1001"
+                className="flex-1 justify-start text-text-primary text-sm sm:text-base font-medium font-['Inter'] bg-transparent border-none outline-none focus:ring-0"
+              />
             </div>
           </div>
 
-          {/* Area / Block */}
           <div className="flex-1 w-full flex flex-col justify-start items-start gap-1.5 overflow-hidden">
             <label
-              htmlFor="farmer-area"
+              htmlFor="farmer-password"
               className="self-stretch justify-start text-text-secondary text-xs font-medium font-['Inter']"
             >
-              Area / block *
+              Initial login password *
             </label>
-            <div className="relative self-stretch px-3.5 py-3 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default focus-within:outline-brand-primary flex justify-between items-center overflow-hidden transition-all">
-              <select
-                id="farmer-area"
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
-                className="w-full appearance-none bg-transparent text-text-primary text-sm sm:text-base font-medium font-['Inter'] border-none outline-none cursor-pointer pr-6 focus:ring-0"
-              >
-                {AREA_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt} className="text-slate-900 bg-white">
-                    {opt}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="size-4 text-text-secondary pointer-events-none absolute right-3.5" />
+            <div className="self-stretch px-3.5 py-3 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default focus-within:outline-brand-primary flex justify-start items-center overflow-hidden transition-all">
+              <input
+                id="farmer-password"
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 8 characters"
+                className="flex-1 justify-start text-text-primary text-sm sm:text-base font-medium font-['Inter'] bg-transparent border-none outline-none focus:ring-0"
+              />
             </div>
           </div>
         </div>
 
-        {/* Row 3: Assigned Collector & Account Status */}
+        {/* Row 3: Address / Area & Farm size */}
         <div className="self-stretch flex flex-col sm:flex-row justify-start items-start gap-5 overflow-hidden">
-          {/* Assigned Collector */}
+          <div className="flex-1 w-full flex flex-col justify-start items-start gap-1.5 overflow-hidden">
+            <label
+              htmlFor="farmer-address"
+              className="self-stretch justify-start text-text-secondary text-xs font-medium font-['Inter']"
+            >
+              Address / block *
+            </label>
+            <div className="self-stretch px-3.5 py-3 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default focus-within:outline-brand-primary flex justify-start items-center overflow-hidden transition-all">
+              <input
+                id="farmer-address"
+                type="text"
+                required
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="e.g. Highland Block 03, Norwood"
+                className="flex-1 justify-start text-text-primary text-sm sm:text-base font-medium font-['Inter'] bg-transparent border-none outline-none focus:ring-0"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 w-full flex flex-col justify-start items-start gap-1.5 overflow-hidden">
+            <label
+              htmlFor="farmer-size"
+              className="self-stretch justify-start text-text-secondary text-xs font-medium font-['Inter']"
+            >
+              Farm size (hectares) *
+            </label>
+            <div className="self-stretch px-3.5 py-3 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default focus-within:outline-brand-primary flex justify-start items-center overflow-hidden transition-all">
+              <input
+                id="farmer-size"
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                value={farmSizeHectares}
+                onChange={(e) => setFarmSizeHectares(e.target.value)}
+                className="flex-1 justify-start text-text-primary text-sm sm:text-base font-medium font-['Inter'] bg-transparent border-none outline-none focus:ring-0"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Row 4: Assigned Collector & Account Status */}
+        <div className="self-stretch flex flex-col sm:flex-row justify-start items-start gap-5 overflow-hidden">
           <div className="flex-1 w-full flex flex-col justify-start items-start gap-1.5 overflow-hidden">
             <label
               htmlFor="farmer-collector"
               className="self-stretch justify-start text-text-secondary text-xs font-medium font-['Inter']"
             >
-              Assigned collector *
+              Assigned collector
             </label>
             <div className="relative self-stretch px-3.5 py-3 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default focus-within:outline-brand-primary flex justify-between items-center overflow-hidden transition-all">
               <select
                 id="farmer-collector"
-                value={selectedCollector}
-                onChange={(e) => setSelectedCollector(e.target.value)}
+                value={selectedCollectorId}
+                onChange={(e) => setSelectedCollectorId(e.target.value)}
                 className="w-full appearance-none bg-transparent text-text-primary text-sm sm:text-base font-medium font-['Inter'] border-none outline-none cursor-pointer pr-6 focus:ring-0"
               >
-                {COLLECTOR_OPTIONS.map((c) => (
-                  <option key={c.label} value={c.label} className="text-slate-900 bg-white">
-                    {c.label}
+                <option value="">Unassigned</option>
+                {collectors.map((c) => (
+                  <option key={c.id} value={c.id} className="text-slate-900 bg-white">
+                    {c.fullName} {c.collectorCode ? `(${c.collectorCode})` : ''}
                   </option>
                 ))}
               </select>
@@ -247,7 +325,6 @@ export const FarmerCreatePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Account Status */}
           <div className="flex-1 w-full flex flex-col justify-start items-start gap-1.5 overflow-hidden">
             <label
               htmlFor="farmer-status"
@@ -274,9 +351,8 @@ export const FarmerCreatePage: React.FC = () => {
           </div>
         </div>
 
-        {/* Action Buttons: Cancel & Save farmer */}
+        {/* Action Buttons */}
         <div className="self-stretch flex justify-end items-center gap-3 pt-3 overflow-hidden">
-          {/* Cancel */}
           <button
             type="button"
             onClick={() => navigate('/farmers')}
@@ -287,7 +363,6 @@ export const FarmerCreatePage: React.FC = () => {
             </span>
           </button>
 
-          {/* Save Farmer */}
           <button
             type="submit"
             disabled={isSubmitting}

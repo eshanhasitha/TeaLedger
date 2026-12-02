@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, Check, Clock, AlertCircle, Loader2, Download } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
-import { reportService, INITIAL_RECENT_EXPORTS } from '../../services/reportService';
+import { reportService } from '../../services/reportService';
 import type {
   ReportAreaOption,
   ReportCardType,
@@ -61,10 +61,9 @@ export const ReportsPage: React.FC = () => {
   const [period, setPeriod] = useState<ReportPeriodOption>('October 2026');
   const [area, setArea] = useState<ReportAreaOption>('All areas');
   const [format, setFormat] = useState<ReportExportFormat>('CSV');
-  const [recentExports, setRecentExports] = useState<ReportExportRecord[]>(() => {
-    const existing = reportService.getRecentExports();
-    return existing.length > 0 ? existing : INITIAL_RECENT_EXPORTS;
-  });
+  const [recentExports, setRecentExports] = useState<ReportExportRecord[]>(() =>
+    reportService.getRecentExports()
+  );
   const [generatingType, setGeneratingType] = useState<ReportCardType | null>(null);
 
   const handleGenerate = async (card: ReportCardConfig) => {
@@ -234,8 +233,15 @@ export const ReportsPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle text-sm">
-              {recentExports.map((row) => (
-                <tr key={row.id} className="hover:bg-surface-muted/40 transition-colors">
+              {recentExports.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-10 px-5 text-center text-text-muted">
+                    No reports generated yet. Select a filter and click Generate above.
+                  </td>
+                </tr>
+              ) : (
+                recentExports.map((row) => (
+                  <tr key={row.id} className="hover:bg-surface-muted/40 transition-colors">
                   <td className="py-4 px-5 font-semibold text-text-primary whitespace-nowrap">
                     {row.reportName}
                   </td>
@@ -278,7 +284,8 @@ export const ReportsPage: React.FC = () => {
                     )}
                   </td>
                 </tr>
-              ))}
+              ))
+              )}
             </tbody>
           </table>
         </div>

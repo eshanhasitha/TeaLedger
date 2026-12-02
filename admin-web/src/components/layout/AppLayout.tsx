@@ -14,6 +14,7 @@ import { DeductionCreatePage } from '../../pages/Loans/DeductionCreatePage';
 import { SettlementsPage } from '../../pages/Settlements/SettlementsPage';
 import { ReportsPage } from '../../pages/Reports/ReportsPage';
 import { ActivityLogsPage } from '../../pages/ActivityLogs/ActivityLogsPage';
+import { SettingsPage } from '../../pages/Settings/SettingsPage';
 import { useDashboard } from '../../hooks/useDashboard';
 import { RecordCollectionModal } from '../modals/RecordCollectionModal';
 import { AddFarmerModal } from '../modals/AddFarmerModal';
@@ -39,6 +40,7 @@ const PATH_TO_TAB: Record<string, string> = {
   '/settlements': 'settlements',
   '/reports': 'reports',
   '/audit-log': 'audit-log',
+  '/settings': 'settings',
 };
 
 export const AppLayout: React.FC = () => {
@@ -82,6 +84,8 @@ export const AppLayout: React.FC = () => {
         return <ReportsPage />;
       case 'audit-log':
         return <ActivityLogsPage />;
+      case 'settings':
+        return <SettingsPage />;
       default:
         return <DashboardPage />;
     }

@@ -1,19 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Search, AlertCircle, RefreshCw, X, Loader2 } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
-import { collectionService, INITIAL_COLLECTIONS } from '../../services/collectionService';
+import { collectionService } from '../../services/collectionService';
 import type { TeaCollectionRecord, CollectionRecordStatus } from '../../types/collection.types';
 
 export const CollectionsPage: React.FC = () => {
   const { addToast } = useDashboard();
 
-  const [collections, setCollections] = useState<TeaCollectionRecord[]>(INITIAL_COLLECTIONS);
-  const [totalCount, setTotalCount] = useState<number>(184);
+  const [collections, setCollections] = useState<TeaCollectionRecord[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<CollectionRecordStatus | 'All'>('All');
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [selectedReviewId, setSelectedReviewId] = useState<string>('L-4815');
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [selectedReviewId, setSelectedReviewId] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isActionLoading, setIsActionLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -38,7 +38,8 @@ export const CollectionsPage: React.FC = () => {
         const msg =
           err instanceof Error ? err.message : 'Failed to load collections from backend.';
         setErrorMessage(msg);
-        setCollections(INITIAL_COLLECTIONS);
+        setCollections([]);
+        setTotalCount(0);
         setIsLoading(false);
       });
   };
@@ -52,6 +53,8 @@ export const CollectionsPage: React.FC = () => {
         if (!ignore) {
           setCollections(res.items);
           setTotalCount(res.totalCount);
+          setErrorMessage(null);
+          setIsLoading(false);
         }
       })
       .catch((err: unknown) => {
@@ -59,7 +62,9 @@ export const CollectionsPage: React.FC = () => {
           const msg =
             err instanceof Error ? err.message : 'Failed to load collections from backend.';
           setErrorMessage(msg);
-          setCollections(INITIAL_COLLECTIONS);
+          setCollections([]);
+          setTotalCount(0);
+          setIsLoading(false);
         }
       });
 
@@ -111,25 +116,12 @@ export const CollectionsPage: React.FC = () => {
     }
   };
 
-  const handleRequestRecheck = async (slip: TeaCollectionRecord) => {
-    setIsActionLoading(true);
-    try {
-      const updated = await collectionService.requestRecheck(slip);
-      setCollections((prev) => prev.map((c) => (c.id === slip.id ? updated : c)));
-      addToast({
-        type: 'info',
-        title: `Recheck Requested (${slip.slipId})`,
-        message: `${slip.collectorName} has been notified to recheck bag weights.`,
-      });
-    } catch {
-      addToast({
-        type: 'error',
-        title: 'Request Failed',
-        message: `Could not send recheck request for slip ${slip.slipId}.`,
-      });
-    } finally {
-      setIsActionLoading(false);
-    }
+  const handleRequestRecheck = (slip: TeaCollectionRecord) => {
+    addToast({
+      type: 'info',
+      title: `Recheck Noted (${slip.slipId})`,
+      message: `Please notify ${slip.collectorName} to recheck bag weights before verification.`,
+    });
   };
 
   const renderStatusBadge = (status: CollectionRecordStatus) => {

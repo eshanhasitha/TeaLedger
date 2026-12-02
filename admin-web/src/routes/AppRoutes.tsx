@@ -28,6 +28,7 @@ export const AppRoutes = () => {
         <Route path="/settlements" element={<AppLayout />} />
         <Route path="/reports" element={<AppLayout />} />
         <Route path="/audit-log" element={<AppLayout />} />
+        <Route path="/settings" element={<AppLayout />} />
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
       </Route>
 

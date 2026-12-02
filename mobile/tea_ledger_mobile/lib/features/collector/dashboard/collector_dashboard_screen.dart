@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_providers.dart';
 import '../../../shared/widgets/dashboard_bottom_nav.dart';
-import '../../../shared/widgets/dashboard_header.dart';
 import '../../../shared/widgets/dashboard_stat_card.dart';
 
 class CollectorDashboardScreen extends ConsumerWidget {
@@ -38,77 +37,36 @@ class CollectorDashboardScreen extends ConsumerWidget {
     ),
   ];
 
-  void _showComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature will be implemented in an upcoming day.'),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).user;
     final fullName = user?.fullName ?? 'Collector';
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F9F7),
-      body: Column(
-        children: [
-          DashboardHeader(
-            roleLabel: 'Collector Portal',
-            fullName: fullName,
-            onNotifications: () {
-              _showComingSoon(context, 'Notifications');
-            },
-            onProfile: () {
-              _showComingSoon(context, 'Collector profile');
-            },
-            onLogout: () async {
-              await ref.read(authControllerProvider).logout();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      children: [
+        _buildGreeting(fullName),
+        const SizedBox(height: 18),
 
-              if (context.mounted) {
-                context.go('/login');
-              }
-            },
+        const Text(
+          'TODAY AT A GLANCE',
+          style: TextStyle(
+            color: Color(0xFF758075),
+            fontWeight: FontWeight.w800,
+            fontSize: 11,
+            letterSpacing: 1,
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-              children: [
-                _buildGreeting(fullName),
-                const SizedBox(height: 18),
+        ),
+        const SizedBox(height: 12),
 
-                const Text(
-                  'TODAY AT A GLANCE',
-                  style: TextStyle(
-                    color: Color(0xFF758075),
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
-                    letterSpacing: 1,
-                  ),
-                ),
-                const SizedBox(height: 12),
+        _buildStatistics(),
+        const SizedBox(height: 20),
 
-                _buildStatistics(),
-                const SizedBox(height: 20),
+        _buildRequestsCard(context),
+        const SizedBox(height: 14),
 
-                _buildRequestsCard(context),
-                const SizedBox(height: 14),
-
-                _buildQuickActions(context),
-              ],
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: DashboardBottomNav(
-        items: navItems,
-        selectedIndex: 0,
-        onTap: (index) {
-          context.go(navItems[index].route);
-        },
-      ),
+        _buildQuickActions(context),
+      ],
     );
   }
 
@@ -257,9 +215,7 @@ class CollectorDashboardScreen extends ConsumerWidget {
             width: double.infinity,
             height: 46,
             child: OutlinedButton.icon(
-              onPressed: () {
-                _showComingSoon(context, 'Collection requests');
-              },
+              onPressed: () => context.push('/collector/requests'),
               icon: const Icon(Icons.assignment_outlined),
               label: const Text('View requests'),
               style: OutlinedButton.styleFrom(
@@ -299,7 +255,7 @@ class CollectorDashboardScreen extends ConsumerWidget {
           icon: Icons.scale_outlined,
           title: 'Record collection',
           subtitle: 'Record and verify tea weight',
-          onTap: () => _showComingSoon(context, 'Record collection'),
+          onTap: () => context.push('/collector/requests'),
         ),
         _actionTile(
           icon: Icons.account_balance_wallet_outlined,
@@ -339,12 +295,4 @@ class CollectorDashboardScreen extends ConsumerWidget {
       ),
     );
   }
-
-  /*  void _showComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature will be implemented in an upcoming day.'),
-      ),
-    );
-  }*/
 }

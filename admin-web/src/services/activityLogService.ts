@@ -8,59 +8,6 @@ import type {
   BackendActivityLogDto,
 } from '../types/activityLog.types';
 
-export const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
-  {
-    id: 'log-01',
-    timeLabel: '14 Nov 2026, 16:02',
-    occurredAtIso: '2026-11-14T16:02:00Z',
-    userName: 'Sunil Jayawardena',
-    action: 'Tea price scheduled',
-    recordLabel: 'Price 1 Dec',
-    details: 'LKR 105.00/kg for all areas',
-    category: 'Prices',
-  },
-  {
-    id: 'log-02',
-    timeLabel: '14 Nov 2026, 11:45',
-    occurredAtIso: '2026-11-14T11:45:00Z',
-    userName: 'Rohan Dias',
-    action: 'Loan issued',
-    recordLabel: 'LN-109',
-    details: 'LKR 45,000 for Ruwan Silva',
-    category: 'Accounts',
-  },
-  {
-    id: 'log-03',
-    timeLabel: '14 Nov 2026, 10:15',
-    occurredAtIso: '2026-11-14T10:15:00Z',
-    userName: 'Kamal Perera (Admin)',
-    action: 'Weight discrepancy approved',
-    recordLabel: 'Slip L-4812',
-    details: 'Gross 38.0 -> Final 35.2 kg',
-    category: 'Collections',
-  },
-  {
-    id: 'log-04',
-    timeLabel: '13 Nov 2026, 18:30',
-    occurredAtIso: '2026-11-13T18:30:00Z',
-    userName: 'Nimal Silva',
-    action: 'Offline collection synced',
-    recordLabel: 'Slip L-4811',
-    details: 'Synced after 4h offline',
-    category: 'Collections',
-  },
-  {
-    id: 'log-05',
-    timeLabel: '13 Nov 2026, 15:10',
-    occurredAtIso: '2026-11-13T15:10:00Z',
-    userName: 'Sunil Jayawardena',
-    action: 'Deduction added',
-    recordLabel: 'DED-401',
-    details: 'Tea packets LKR 3,000 for Kamal P.',
-    category: 'Settlements',
-  },
-];
-
 function inferCategory(entityType: string, action: string): AuditLogItemCategory {
   const lower = `${entityType} ${action}`.toLowerCase();
   if (lower.includes('price')) return 'Prices';
@@ -100,7 +47,7 @@ function mapDtoToEntry(dto: BackendActivityLogDto): AuditLogEntry {
   };
 }
 
-function filterMockLogs(
+function filterLogs(
   logs: AuditLogEntry[],
   search: string,
   category: AuditLogCategory
@@ -126,15 +73,6 @@ export const activityLogService = {
     const page = params.page ?? 1;
     const pageSize = params.pageSize ?? 5;
 
-    if (import.meta.env.VITE_USE_MOCK === 'true') {
-      const filtered = filterMockLogs(INITIAL_AUDIT_LOGS, search, category);
-      const isUnfilteredDefault = !search.trim() && category === 'All';
-      return {
-        items: filtered.slice((page - 1) * pageSize, page * pageSize),
-        totalCount: isUnfilteredDefault ? 2310 : filtered.length,
-      };
-    }
-
     const response = await apiClient.get<
       | { items?: BackendActivityLogDto[]; totalCount?: number }
       | BackendActivityLogDto[]
@@ -149,7 +87,7 @@ export const activityLogService = {
 
     if (Array.isArray(response)) {
       const mapped = response.map(mapDtoToEntry);
-      const filtered = filterMockLogs(mapped, search, category);
+      const filtered = filterLogs(mapped, search, category);
       return {
         items: filtered.slice((page - 1) * pageSize, page * pageSize),
         totalCount: filtered.length,

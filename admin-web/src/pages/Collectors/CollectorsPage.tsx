@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, AlertCircle, RefreshCw, X } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
-import { collectorService, INITIAL_FIGMA_COLLECTORS } from '../../services/collectorService';
+import { collectorService } from '../../services/collectorService';
 import type { TeaCollector, CollectorStatus } from '../../types/collector.types';
 
 export const CollectorsPage: React.FC = () => {
@@ -12,12 +12,12 @@ export const CollectorsPage: React.FC = () => {
     addToast,
   } = useDashboard();
 
-  const [collectors, setCollectors] = useState<TeaCollector[]>(INITIAL_FIGMA_COLLECTORS);
-  const [totalCount, setTotalCount] = useState<number>(26);
+  const [collectors, setCollectors] = useState<TeaCollector[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<CollectorStatus | 'All'>('All');
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const pageSize = 4;
@@ -37,7 +37,8 @@ export const CollectorsPage: React.FC = () => {
         const msg =
           err instanceof Error ? err.message : 'Failed to fetch collectors from backend.';
         setErrorMessage(msg);
-        setCollectors(INITIAL_FIGMA_COLLECTORS);
+        setCollectors([]);
+        setTotalCount(0);
         setIsLoading(false);
       });
   };
@@ -51,6 +52,8 @@ export const CollectorsPage: React.FC = () => {
         if (!ignore) {
           setCollectors(res.items);
           setTotalCount(res.totalCount);
+          setErrorMessage(null);
+          setIsLoading(false);
         }
       })
       .catch((err: unknown) => {
@@ -58,7 +61,9 @@ export const CollectorsPage: React.FC = () => {
           const msg =
             err instanceof Error ? err.message : 'Failed to fetch collectors from backend.';
           setErrorMessage(msg);
-          setCollectors(INITIAL_FIGMA_COLLECTORS);
+          setCollectors([]);
+          setTotalCount(0);
+          setIsLoading(false);
         }
       });
 

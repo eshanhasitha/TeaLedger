@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { ChevronDown, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { useDashboard } from '../../hooks/useDashboard';
 import { useAuth } from '../../hooks/useAuth';
-import { teaPriceService, INITIAL_TEA_PRICES } from '../../services/teaPriceService';
-import { collectorService, INITIAL_FIGMA_COLLECTORS } from '../../services/collectorService';
+import { teaPriceService } from '../../services/teaPriceService';
+import { collectorService } from '../../services/collectorService';
 import type { TeaPriceRecord, TeaPriceStatus } from '../../types/teaPrice.types';
 import type { TeaCollector } from '../../types/collector.types';
 
@@ -11,15 +11,18 @@ export const TeaPricesPage: React.FC = () => {
   const { addToast } = useDashboard();
   const { user } = useAuth();
 
-  const [priceHistory, setPriceHistory] = useState<TeaPriceRecord[]>(INITIAL_TEA_PRICES);
-  const [collectors, setCollectors] = useState<TeaCollector[]>(INITIAL_FIGMA_COLLECTORS);
+  const [priceHistory, setPriceHistory] = useState<TeaPriceRecord[]>([]);
+  const [collectors, setCollectors] = useState<TeaCollector[]>([]);
 
   // Form State
-  const [priceInput, setPriceInput] = useState<string>('105.00');
-  const [effectiveFrom, setEffectiveFrom] = useState<string>('2026-12-01');
+  const [priceInput, setPriceInput] = useState<string>('');
+  const [effectiveFrom, setEffectiveFrom] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  });
   const [appliesTo, setAppliesTo] = useState<string>('All areas');
 
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -29,11 +32,23 @@ export const TeaPricesPage: React.FC = () => {
   const activeCollectorId = selectedCollector?.id || collectors[0]?.id;
 
   const fetchHistory = (collectorId?: string) => {
+    if (!collectorId) {
+      setPriceHistory([]);
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     setErrorMessage(null);
 
     teaPriceService
-      .getPriceHistory(collectorId, user?.name || 'Sunil Jayawardena')
+      .getPriceHistory(
+        collectorId,
+        user?.name || 'Estate Administrator',
+        selectedCollector
+          ? `${selectedCollector.fullName} (${selectedCollector.collectorCode || selectedCollector.id})`
+          : appliesTo
+      )
       .then((records) => {
         setPriceHistory(records);
         setIsLoading(false);
@@ -42,7 +57,7 @@ export const TeaPricesPage: React.FC = () => {
         const msg =
           err instanceof Error ? err.message : 'Failed to load tea price history from backend.';
         setErrorMessage(msg);
-        setPriceHistory(INITIAL_TEA_PRICES);
+        setPriceHistory([]);
         setIsLoading(false);
       });
   };
@@ -53,12 +68,20 @@ export const TeaPricesPage: React.FC = () => {
     collectorService
       .getCollectors()
       .then((list) => {
-        if (!ignore && list.length > 0) {
+        if (!ignore) {
           setCollectors(list);
+          if (list.length === 0) {
+            setIsLoading(false);
+          }
         }
       })
-      .catch(() => {
-        /* fallback to initial collectors */
+      .catch((err: unknown) => {
+        if (!ignore) {
+          setErrorMessage(
+            err instanceof Error ? err.message : 'Failed to load collectors from backend.'
+          );
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -68,12 +91,21 @@ export const TeaPricesPage: React.FC = () => {
 
   useEffect(() => {
     let ignore = false;
+    if (!activeCollectorId) return undefined;
 
     teaPriceService
-      .getPriceHistory(activeCollectorId, user?.name || 'Sunil Jayawardena')
+      .getPriceHistory(
+        activeCollectorId,
+        user?.name || 'Estate Administrator',
+        selectedCollector
+          ? `${selectedCollector.fullName} (${selectedCollector.collectorCode || selectedCollector.id})`
+          : appliesTo
+      )
       .then((records) => {
-        if (!ignore && records.length > 0) {
+        if (!ignore) {
           setPriceHistory(records);
+          setErrorMessage(null);
+          setIsLoading(false);
         }
       })
       .catch((err: unknown) => {
@@ -81,18 +113,20 @@ export const TeaPricesPage: React.FC = () => {
           const msg =
             err instanceof Error ? err.message : 'Failed to load tea price history from backend.';
           setErrorMessage(msg);
-          setPriceHistory(INITIAL_TEA_PRICES);
+          setPriceHistory([]);
+          setIsLoading(false);
         }
       });
 
     return () => {
       ignore = true;
     };
-  }, [activeCollectorId, user?.name]);
+  }, [activeCollectorId, user?.name, appliesTo, selectedCollector]);
 
   const handleReset = () => {
-    setPriceInput('105.00');
-    setEffectiveFrom('2026-12-01');
+    const now = new Date();
+    setPriceInput('');
+    setEffectiveFrom(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`);
     setAppliesTo('All areas');
     setErrorMessage(null);
   };
@@ -112,6 +146,13 @@ export const TeaPricesPage: React.FC = () => {
       return;
     }
 
+    const targetCollectorIds =
+      appliesTo === 'All areas'
+        ? collectors.map((c) => c.id)
+        : activeCollectorId
+        ? [activeCollectorId]
+        : [];
+
     setIsSaving(true);
     try {
       const appliesLabel = selectedCollector
@@ -119,11 +160,11 @@ export const TeaPricesPage: React.FC = () => {
         : appliesTo;
 
       const created = await teaPriceService.setMonthlyPrice({
-        collectorId: activeCollectorId,
+        collectorIds: targetCollectorIds,
         appliesToLabel: appliesLabel,
         pricePerKg: parsedPrice,
         effectiveFrom,
-        setBy: user?.name || 'Sunil Jayawardena',
+        setBy: user?.name || 'Estate Administrator',
       });
 
       setPriceHistory((prev) => {
