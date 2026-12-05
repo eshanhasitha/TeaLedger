@@ -25,4 +25,7 @@ class ApiEndpoints {
 
   static String collectorFarmerDetails(String id) =>
       '/api/collector/farmers/$id';
+
+  // Collector profile.
+  static const String collectorProfile = '/api/collector/profile';
 }

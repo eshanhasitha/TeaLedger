@@ -141,7 +141,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       return FarmerDetailsScreen(farmerId: farmerId);
                     },
                   ),
-                ],
+                ],  
               ),
             ],
           ),
