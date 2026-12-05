@@ -1,4 +1,3 @@
-
 class ApiEndpoints {
   ApiEndpoints._();
 
@@ -20,4 +19,10 @@ class ApiEndpoints {
 
   static String decideCollectionRequest(String id) =>
       '/api/collection-requests/$id/decision';
+
+  // Collector assigned farmers.
+  static const String collectorFarmers = '/api/collector/farmers';
+
+  static String collectorFarmerDetails(String id) =>
+      '/api/collector/farmers/$id';
 }
