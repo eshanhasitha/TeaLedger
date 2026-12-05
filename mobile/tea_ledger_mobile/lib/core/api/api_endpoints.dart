@@ -9,9 +9,6 @@ class ApiEndpoints {
   static const String farmerDashboard = '/api/dashboard/farmer';
   static const String collectorDashboard = '/api/dashboard/collector';
 
-  // Collector profile.
-  static const String collectorProfile = '/api/collector/profile';
-
   // Farmer tea-ready requests.
   static const String createTeaReadyRequest = '/api/collection-requests';
   static const String myTeaReadyRequests = '/api/collection-requests/my';
@@ -28,4 +25,7 @@ class ApiEndpoints {
 
   static String collectorFarmerDetails(String id) =>
       '/api/collector/farmers/$id';
+
+  // Collector profile.
+  static const String collectorProfile = '/api/collector/profile';
 }
