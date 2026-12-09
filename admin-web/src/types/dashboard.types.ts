@@ -146,7 +146,7 @@ export interface DashboardContextType {
   verifySlip: (id: string) => void;
   reviewSlip: (id: string, newTareKg: number, newRate?: number) => void;
   addFarmer: (farmer: Omit<Farmer, 'id' | 'status' | 'joinedDate' | 'totalDeliveredKgMonth'>) => void;
-  addCollector: (collector: CollectorFormData) => void;
+  addCollector: (collector: CollectorFormData) => Promise<boolean>;
   updateCollectorStatus: (id: string, status: CollectorStatus) => void;
   assignCollectorToRequest: (requestId: string, collector: string) => void;
   triggerScaleSync: () => void;

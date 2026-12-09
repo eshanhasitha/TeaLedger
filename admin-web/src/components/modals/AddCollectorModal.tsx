@@ -15,6 +15,7 @@ const DIVISIONS = [
 ];
 
 interface FormErrors {
+  password?: string;
   fullName?: string;
   nicNumber?: string;
   phoneNumber?: string;
@@ -29,6 +30,7 @@ export const AddCollectorModal = () => {
   const { isAddCollectorModalOpen, setIsAddCollectorModalOpen, addCollector } = useDashboard();
 
   const [formData, setFormData] = useState<CollectorFormData>({
+    password: '',
     fullName: '',
     nicNumber: '',
     phoneNumber: '+94 7',
@@ -47,6 +49,10 @@ export const AddCollectorModal = () => {
 
   const validate = (): boolean => {
     const errs: FormErrors = {};
+
+    if (!formData.password.trim() || formData.password.length < 8 || formData.password.length > 100) {
+      errs.password = 'Enter an initial password between 8 and 100 characters.';
+    }
 
     if (!formData.fullName.trim() || formData.fullName.trim().length < 3) {
       errs.fullName = 'Full legal name must be at least 3 characters.';
@@ -107,15 +113,17 @@ export const AddCollectorModal = () => {
     setFormData((prev) => ({ ...prev, status }));
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (isSubmitting || !validate()) return;
 
     setIsSubmitting(true);
-    addCollector(formData);
+    const created = await addCollector(formData);
     setIsSubmitting(false);
+    if (!created) return;
     setIsAddCollectorModalOpen(false);
     setFormData({
+      password: '',
       fullName: '',
       nicNumber: '',
       phoneNumber: '+94 7',
@@ -132,13 +140,14 @@ export const AddCollectorModal = () => {
   const handleClose = () => {
     if (isSubmitting) return;
     setIsAddCollectorModalOpen(false);
+    setFormData((previous) => ({ ...previous, password: '' }));
     setErrors({});
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div 
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[#d6cfc2] bg-white shadow-2xl"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#d6cfc2] bg-white shadow-2xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-collector-title"
@@ -267,6 +276,29 @@ export const AddCollectorModal = () => {
               {errors.email && (
                 <p className="mt-1 text-[11px] font-medium text-rose-500">{errors.email}</p>
               )}
+            </div>
+
+            <div>
+              <label htmlFor="collector-initial-password" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                Initial login password <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="collector-initial-password"
+                type="password"
+                name="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={100}
+                value={formData.password}
+                onChange={handleInputChange}
+                aria-invalid={Boolean(errors.password)}
+                aria-describedby="collector-password-help"
+                className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+              />
+              <p id="collector-password-help" className={`mt-1 text-xs ${errors.password ? 'text-rose-600' : 'text-slate-600'}`}>
+                {errors.password || 'Use 8–100 characters.'}
+              </p>
             </div>
 
             {/* Assigned Division */}
