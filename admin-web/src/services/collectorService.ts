@@ -87,12 +87,12 @@ export const collectorService = {
    * Registers a new collector via POST /api/admin/collectors.
    */
   async createCollector(
-    data: CollectorFormData & { password?: string; address?: string; area?: string }
+    data: CollectorFormData & { address?: string; area?: string }
   ): Promise<TeaCollector> {
     const dto = await apiClient.post<BackendCollectorDto>('/admin/collectors', {
       fullName: data.fullName.trim(),
       phoneNumber: data.phoneNumber.trim(),
-      password: data.password || 'TeaLedger@123',
+      password: data.password,
       address: data.address || data.assignedRoute,
       area: data.area || data.assignedDivision,
     });

@@ -144,7 +144,7 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const addCollector = (collectorData: CollectorFormData) => {
-    void collectorService
+    return collectorService
       .createCollector(collectorData)
       .then((newCollector) => {
         setCollectors((prev) => [newCollector, ...prev]);
@@ -153,6 +153,7 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
           title: 'Collector Registered',
           message: `Collector ${newCollector.fullName} (${newCollector.collectorCode || newCollector.id}) registered successfully.`,
         });
+        return true;
       })
       .catch((err: unknown) => {
         addToast({
@@ -160,6 +161,7 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
           title: 'Registration Failed',
           message: err instanceof Error ? err.message : 'Unable to register collector.',
         });
+        return false;
       });
   };
 

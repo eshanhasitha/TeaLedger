@@ -88,6 +88,7 @@ export interface CollectorStats {
 }
 
 export interface CollectorFormData {
+  password: string;
   fullName: string;
   nicNumber: string;
   phoneNumber: string;

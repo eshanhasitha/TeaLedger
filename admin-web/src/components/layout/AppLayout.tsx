@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { Sidebar } from '../sidebar/Sidebar';
 import { Navbar } from '../navbar/Navbar';
 import { DashboardPage } from '../../pages/Dashboard/DashboardPage';
+import { UsersPage } from '../../pages/Users/UsersPage';
 import { FarmersPage } from '../../pages/Farmers/FarmersPage';
 import { FarmerCreatePage } from '../../pages/Farmers/FarmerCreatePage';
 import { CollectorsPage } from '../../pages/Collectors/CollectorsPage';
@@ -29,6 +30,7 @@ import { ToastContainer } from '../ui/ToastContainer';
 
 const PATH_TO_TAB: Record<string, string> = {
   '/dashboard': 'dashboard',
+  '/users': 'users',
   '/farmers': 'farmers',
   '/farmers/new': 'farmers',
   '/collectors': 'collectors',
@@ -68,6 +70,8 @@ export const AppLayout: React.FC = () => {
     switch (activeTab) {
       case 'dashboard':
         return <DashboardPage />;
+      case 'users':
+        return <UsersPage />;
       case 'farmers':
         return <FarmersPage />;
       case 'collectors':
