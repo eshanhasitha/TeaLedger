@@ -95,6 +95,7 @@ function createProxyAgent(targetUrl: string): https.Agent | undefined {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  const renderPort = env.RENDER === 'true' ? Number(env.PORT || 10000) : undefined
   const apiTarget =
     env.VITE_PROXY_TARGET ||
     'https://tealedger-api.orangebush-4c18625b.indonesiacentral.azurecontainerapps.io'
@@ -107,6 +108,10 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
     ],
     server: {
+      host: renderPort === undefined ? undefined : '0.0.0.0',
+      port: renderPort,
+      strictPort: renderPort !== undefined,
+      allowedHosts: env.RENDER_EXTERNAL_HOSTNAME ? [env.RENDER_EXTERNAL_HOSTNAME] : undefined,
       proxy: {
         '/api': {
           target: apiTarget,
