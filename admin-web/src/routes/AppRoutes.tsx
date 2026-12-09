@@ -17,6 +17,7 @@ export const AppRoutes = () => {
       {/* Protected Estate Admin Routes */}
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<AppLayout />} />
+        <Route path="/users" element={<AppLayout />} />
         <Route path="/farmers" element={<AppLayout />} />
         <Route path="/farmers/new" element={<AppLayout />} />
         <Route path="/collectors" element={<AppLayout />} />

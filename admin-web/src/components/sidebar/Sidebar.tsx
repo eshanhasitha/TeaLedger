@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Home,
   Users,
+  Contact,
   UserCheck,
   ClipboardList,
   Tag,
@@ -38,6 +39,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
   const navItems: NavItem[] = [
     { id: 'dashboard', label: 'Dashboard', path: '/dashboard', icon: Home },
+    { id: 'users', label: 'Users', path: '/users', icon: Contact },
     { id: 'farmers', label: 'Farmers', path: '/farmers', icon: Users },
     { id: 'collectors', label: 'Collectors', path: '/collectors', icon: UserCheck },
     { id: 'collections', label: 'Collections', path: '/collections', icon: ClipboardList },
