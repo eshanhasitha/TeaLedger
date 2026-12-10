@@ -3,6 +3,7 @@ using TeaLedger.API.Data;
 using TeaLedger.API.DTOs.Auth;
 using TeaLedger.API.Interfaces;
 using TeaLedger.API.Models;
+using TeaLedger.API.Utilities;
 
 namespace TeaLedger.API.Services;
 
@@ -37,13 +38,15 @@ public sealed class AuthService : IAuthService
             return null;
         }
 
-        var phoneNumber = NormalizePhone(
+        var phoneNumber = PhoneNumberNormalizer.Normalize(
             request.PhoneNumber);
+        var equivalentNumbers =
+            PhoneNumberNormalizer.GetEquivalentNumbers(phoneNumber);
 
         var user = await _db.Users
             .AsNoTracking()
             .FirstOrDefaultAsync(
-                x => x.PhoneNumber == phoneNumber,
+                x => equivalentNumbers.Contains(x.PhoneNumber),
                 cancellationToken);
 
         if (user is null)
@@ -97,8 +100,10 @@ public sealed class AuthService : IAuthService
 
         var fullName = request.FullName.Trim();
 
-        var phoneNumber = NormalizePhone(
+        var phoneNumber = PhoneNumberNormalizer.Normalize(
             request.PhoneNumber);
+        var equivalentNumbers =
+            PhoneNumberNormalizer.GetEquivalentNumbers(phoneNumber);
 
         if (string.IsNullOrWhiteSpace(fullName))
         {
@@ -132,7 +137,7 @@ public sealed class AuthService : IAuthService
 
         var existingUser =
             await _db.Users.AnyAsync(
-                x => x.PhoneNumber == phoneNumber,
+                x => equivalentNumbers.Contains(x.PhoneNumber),
                 cancellationToken);
 
         if (existingUser)
@@ -228,14 +233,5 @@ public sealed class AuthService : IAuthService
             Role = user.Role.ToString(),
             IsActive = user.IsActive
         };
-    }
-
-    private static string NormalizePhone(
-        string phoneNumber)
-    {
-        return phoneNumber
-            .Trim()
-            .Replace(" ", string.Empty)
-            .Replace("-", string.Empty);
     }
 }
