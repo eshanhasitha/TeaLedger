@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TeaLedger.API.Data;
 using TeaLedger.API.Interfaces;
 using TeaLedger.API.Models;
+using TeaLedger.API.Utilities;
 
 namespace TeaLedger.API.Repositories;
 
@@ -111,8 +112,10 @@ public sealed class CollectorRepository : ICollectorRepository
         Guid? excludedUserId,
         CancellationToken cancellationToken)
     {
+        var equivalentNumbers =
+            PhoneNumberNormalizer.GetEquivalentNumbers(phoneNumber);
         var query = _db.Users.Where(
-            u => u.PhoneNumber == phoneNumber);
+            u => equivalentNumbers.Contains(u.PhoneNumber));
 
         if (excludedUserId.HasValue)
         {
