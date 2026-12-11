@@ -14,6 +14,8 @@ import '../features/farmer/profile/farmer_profile_screen.dart';
 import '../features/collector/profile/collector_profile_screen.dart';
 import '../features/authentication/presentation/change_password_screen.dart';
 import '../features/collector/collection_requests/collection_request_screen.dart';
+import '../features/collector/farmers/farmer_list_screen.dart';
+import '../features/collector/farmers/farmer_details_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authControllerProvider);
@@ -129,8 +131,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/collector/farmers',
-                builder: (context, state) =>
-                    const DashboardSectionPlaceholder(title: 'My Farmers'),
+                builder: (context, state) => const FarmerListScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':farmerId',
+                    builder: (context, state) {
+                      final farmerId = state.pathParameters['farmerId']!;
+
+                      return FarmerDetailsScreen(farmerId: farmerId);
+                    },
+                  ),
+                ],  
               ),
             ],
           ),
