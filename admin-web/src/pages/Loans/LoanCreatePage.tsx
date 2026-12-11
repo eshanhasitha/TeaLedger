@@ -249,8 +249,8 @@ export const LoanCreatePage: React.FC = () => {
                 <input
                   id="loan-principal"
                   type="number"
-                  min="1"
-                  step="100"
+                  min="0.01"
+                  step="any"
                   required
                   value={principalInput}
                   onChange={(e) => setPrincipalInput(e.target.value)}
@@ -270,8 +270,8 @@ export const LoanCreatePage: React.FC = () => {
                 <input
                   id="loan-monthly-repayment"
                   type="number"
-                  min="1"
-                  step="100"
+                  min="0.01"
+                  step="any"
                   required
                   value={monthlyRepaymentInput}
                   onChange={(e) => setMonthlyRepaymentInput(e.target.value)}

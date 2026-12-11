@@ -211,8 +211,8 @@ export const DeductionCreatePage: React.FC = () => {
                 <input
                   id="deduction-amount"
                   type="number"
-                  min="1"
-                  step="10"
+                  min="0.01"
+                  step="any"
                   required
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
