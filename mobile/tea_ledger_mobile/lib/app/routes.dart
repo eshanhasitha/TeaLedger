@@ -54,14 +54,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return FarmerShellScaffold(navigationShell: navigationShell);
+          return FarmerShellScaffold(
+            navigationShell: navigationShell,
+            isTeaReady: state.uri.path == '/farmer/tea-ready',
+          );
         },
         branches: [
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/farmer',
+
                 builder: (context, state) => const FarmerDashboardScreen(),
+
+                routes: [
+                  GoRoute(
+                    path: 'tea-ready',
+
+                    builder: (context, state) => const TeaReadyScreen(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -106,10 +118,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       GoRoute(
-        path: '/farmer/tea-ready',
-        builder: (context, state) => const TeaReadyScreen(),
-      ),
-      GoRoute(
         path: '/farmer/profile',
         builder: (context, state) => const FarmerProfileScreen(),
       ),
@@ -141,7 +149,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       return FarmerDetailsScreen(farmerId: farmerId);
                     },
                   ),
-                ],  
+                ],
               ),
             ],
           ),
