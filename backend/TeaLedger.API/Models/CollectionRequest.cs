@@ -1,3 +1,4 @@
+
 namespace TeaLedger.API.Models;
 
 public enum CollectionRequestStatus
@@ -18,10 +19,13 @@ public class CollectionRequest
 
     public decimal EstimatedQuantityKg { get; set; }
 
+    public int? NumberOfBags { get; set; }
+
     public CollectionRequestStatus Status { get; set; }
         = CollectionRequestStatus.Pending;
 
-    public DateTime RequestedAt { get; set; } = DateTime.UtcNow;
+    public DateTime RequestedAt { get; set; }
+        = DateTime.UtcNow;
 
     public DateTime? RespondedAt { get; set; }
 
