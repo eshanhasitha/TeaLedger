@@ -1,13 +1,21 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
-import '../../../core/auth/auth_providers.dart';
 import '../../../shared/widgets/dashboard_bottom_nav.dart';
-import '../../../shared/widgets/dashboard_stat_card.dart';
+import 'farmer_dashboard_controller.dart';
+import 'farmer_dashboard_model.dart';
 
 class FarmerDashboardScreen extends ConsumerWidget {
   const FarmerDashboardScreen({super.key});
+
+  static const navy = Color(0xFF193458);
+  static const green = Color(0xFF19764C);
+  static const background = Color(0xFFF5F7FA);
+  static const border = Color(0xFFE1E5E9);
+  static const secondary = Color(0xFF737B85);
+  static const dark = Color(0xFF20252A);
 
   static const List<DashboardNavItem> navItems = [
     DashboardNavItem(
@@ -39,106 +47,162 @@ class FarmerDashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final auth = ref.watch(authControllerProvider);
-    final user = auth.user;
+    final dashboard = ref.watch(farmerDashboardProvider);
 
-    final fullName = user?.fullName ?? 'Farmer';
+    return ColoredBox(
+      color: background,
+      child: dashboard.when(
+        skipLoadingOnReload: false,
+        skipLoadingOnRefresh: false,
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-      children: [
-        _buildGreeting(fullName),
-        const SizedBox(height: 16),
+        loading: () =>
+            const Center(child: CircularProgressIndicator(color: navy)),
 
-        _buildTeaReadyCard(context),
-        const SizedBox(height: 18),
+        error: (error, stackTrace) {
+          final repository = ref.read(farmerDashboardRepositoryProvider);
 
-        const Text(
-          'THIS MONTH',
-          style: TextStyle(
-            color: Color(0xFF758075),
-            fontWeight: FontWeight.w800,
-            fontSize: 11,
-            letterSpacing: 1,
+          return _buildError(
+            repository.getErrorMessage(error),
+            () => ref.invalidate(farmerDashboardProvider),
+          );
+        },
+
+        data: (data) => RefreshIndicator(
+          color: navy,
+
+          onRefresh: () async {
+            try {
+              await ref
+                  .refresh(farmerDashboardProvider.future)
+                  .then<void>((_) {});
+            } catch (_) {
+              // Riverpod renders the error state.
+            }
+          },
+
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+
+            children: [
+              _buildWelcomeCard(data),
+
+              const SizedBox(height: 12),
+
+              _buildTeaReadyCard(context, ref, data),
+
+              const SizedBox(height: 12),
+
+              _buildMonthHeading(data),
+
+              const SizedBox(height: 12),
+
+              _buildStatistics(context, data),
+
+              const SizedBox(height: 12),
+
+              _buildPassbookCard(context, data),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-
-        _buildStatistics(),
-        const SizedBox(height: 18),
-
-        _buildLatestPassbookEntry(),
-      ],
+      ),
     );
   }
 
-  Widget _buildGreeting(String fullName) {
-    final firstName = fullName.trim().isEmpty
-        ? 'Farmer'
-        : fullName.trim().split(RegExp(r'\s+')).first;
+  Widget _buildWelcomeCard(FarmerDashboard data) {
+    final names = data.fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((name) => name.isNotEmpty)
+        .toList();
 
-    final initials = fullName.trim().isEmpty
+    final firstName = names.isEmpty ? 'Farmer' : names.first;
+
+    final initials = names.isEmpty
         ? 'F'
-        : fullName.trim().split(RegExp(r'\s+')).length > 1
-        ? '${fullName.trim().split(RegExp(r'\s+')).first[0]}'
-              '${fullName.trim().split(RegExp(r'\s+')).last[0]}'
-        : fullName.trim()[0].toUpperCase();
+        : names.length == 1
+        ? names.first[0].toUpperCase()
+        : '${names.first[0]}${names.last[0]}'.toUpperCase();
+
+    final farmerCode = data.farmerCode.startsWith('#')
+        ? data.farmerCode
+        : '#${data.farmerCode}';
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE8EDE8)),
-      ),
+      decoration: _cardDecoration(),
+
       child: Row(
         children: [
           CircleAvatar(
             radius: 22,
-            backgroundColor: const Color(0xFFE8F2E8),
+            backgroundColor: const Color(0xFFD9E5FC),
+
             child: Text(
-              initials.toUpperCase(),
+              initials,
               style: const TextStyle(
-                color: Color(0xFF28683A),
-                fontWeight: FontWeight.bold,
+                color: navy,
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
               ),
             ),
           ),
+
           const SizedBox(width: 12),
+
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+
               children: [
                 Text(
-                  'Welcome, $firstName',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  '${_greeting()}, $firstName',
                   style: const TextStyle(
-                    fontWeight: FontWeight.w800,
                     fontSize: 16,
-                    color: Color(0xFF17231A),
+                    fontWeight: FontWeight.w700,
+                    color: dark,
                   ),
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Your farmer account',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF758075)),
+
+                const SizedBox(height: 3),
+
+                Text(
+                  'Farmer ID $farmerCode · '
+                  'Collector: '
+                  '${data.collectorName ?? 'Not assigned'}',
+
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: secondary,
+                    height: 1.3,
+                  ),
                 ),
               ],
             ),
           ),
+
+          const SizedBox(width: 8),
+
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+
             decoration: BoxDecoration(
-              color: const Color(0xFFE8F5E9),
+              color: data.isActive
+                  ? const Color(0xFFDDF3E7)
+                  : const Color(0xFFFEE4E2),
+
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Text(
-              'Active',
+
+            child: Text(
+              data.isActive ? 'Active' : 'Inactive',
+
               style: TextStyle(
-                color: Color(0xFF28683A),
-                fontWeight: FontWeight.w700,
+                color: data.isActive ? green : const Color(0xFFB42318),
+
                 fontSize: 10,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -147,51 +211,79 @@ class FarmerDashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildTeaReadyCard(BuildContext context) {
+  Widget _buildTeaReadyCard(
+    BuildContext context,
+    WidgetRef ref,
+    FarmerDashboard data,
+  ) {
     return Container(
       padding: const EdgeInsets.all(18),
+
       decoration: BoxDecoration(
-        color: const Color(0xFFE8F2E8),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFD6E8D7)),
+        color: navy,
+        borderRadius: BorderRadius.circular(12),
       ),
+
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+
         children: [
           const Text(
             'Is your tea ready?',
+
             style: TextStyle(
-              fontSize: 19,
+              fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF17231A),
+              color: Colors.white,
             ),
           ),
-          const SizedBox(height: 7),
-          const Text(
-            'Tell your collector when your tea leaves '
-            'are ready for collection.',
-            style: TextStyle(
-              height: 1.4,
-              fontSize: 12,
-              color: Color(0xFF596B5C),
+
+          const SizedBox(height: 10),
+
+          Text(
+            data.collectorName == null
+                ? 'Contact your administrator to '
+                      'get an assigned collector.'
+                : 'Tell your collector when your '
+                      'leaves are ready for collection.',
+
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.3,
+              color: Color(0xFFC6D5E9),
             ),
           ),
-          const SizedBox(height: 16),
+
+          const SizedBox(height: 14),
+
           SizedBox(
             width: double.infinity,
             height: 48,
+
             child: ElevatedButton.icon(
-              onPressed: () {
-                context.push('/farmer/tea-ready');
-              },
+              onPressed: !data.isActive || data.collectorName == null
+                  ? null
+                  : () async {
+                      await context.push('/farmer/tea-ready');
+
+                      if (context.mounted) {
+                        ref.invalidate(farmerDashboardProvider);
+                      }
+                    },
+
               icon: const Icon(Icons.eco_outlined, size: 19),
+
               label: const Text(
                 'Tea is ready',
-                style: TextStyle(fontWeight: FontWeight.w700),
+
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
               ),
+
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF28683A),
-                foregroundColor: Colors.white,
+                backgroundColor: Colors.white,
+                foregroundColor: navy,
+                elevation: 0,
+
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -203,129 +295,362 @@ class FarmerDashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatistics() {
-    return Column(
-      children: [
-        Row(
-          children: const [
-            Expanded(
-              child: DashboardStatCard(
-                title: 'Last collection',
-                value: '— kg',
-                subtitle: 'Awaiting collection data',
-                icon: Icons.scale_outlined,
-              ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: DashboardStatCard(
-                title: 'Collected so far',
-                value: '— kg',
-                subtitle: 'This month',
-                icon: Icons.inventory_2_outlined,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: const [
-            Expanded(
-              child: DashboardStatCard(
-                title: 'Earnings so far',
-                value: 'Rs. —',
-                subtitle: 'This month',
-                icon: Icons.currency_rupee,
-              ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: DashboardStatCard(
-                title: 'Loan balance',
-                value: 'Rs. —',
-                subtitle: 'Outstanding balance',
-                icon: Icons.account_balance_outlined,
-              ),
-            ),
-          ],
-        ),
-      ],
+  Widget _buildMonthHeading(FarmerDashboard data) {
+    const monthNames = [
+      'JANUARY',
+      'FEBRUARY',
+      'MARCH',
+      'APRIL',
+      'MAY',
+      'JUNE',
+      'JULY',
+      'AUGUST',
+      'SEPTEMBER',
+      'OCTOBER',
+      'NOVEMBER',
+      'DECEMBER',
+    ];
+    final reportingDate = data.fromUtc.toUtc();
+    final month =
+        '${monthNames[reportingDate.month - 1]} ${reportingDate.year}';
+
+    return Text(
+      'THIS MONTH · $month',
+
+      style: const TextStyle(
+        color: secondary,
+        fontSize: 10,
+        letterSpacing: 0.8,
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 
-  Widget _buildLatestPassbookEntry() {
-    return Container(
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE8EDE8)),
+  Widget _buildStatistics(BuildContext context, FarmerDashboard data) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth < 280
+            ? constraints.maxWidth
+            : (constraints.maxWidth - 12) / 2;
+
+        final cards = [
+          _statCard(
+            title: 'Last collection',
+
+            value: _weight(data.lastCollection?.finalWeightKg),
+
+            subtitle: data.lastCollection == null
+                ? 'No collections yet'
+                : _date(data.lastCollection!.collectionDate),
+
+            onTap: () => context.go('/farmer/passbook'),
+          ),
+
+          _statCard(
+            title: 'Collected so far',
+
+            value: _weight(data.monthlyCollectedWeightKg),
+
+            subtitle: '${data.monthlyCollectionCount} collections',
+
+            onTap: () => context.go('/farmer/passbook'),
+          ),
+
+          _statCard(
+            title: 'Earnings so far',
+
+            value: _money(data.monthlyEarnings),
+
+            subtitle: data.teaPricePerKg == null
+                ? 'Price not set'
+                : '${_money(data.teaPricePerKg)} / kg',
+
+            onTap: () => context.go('/farmer/earnings'),
+          ),
+
+          _statCard(
+            title: 'Loan balance',
+
+            value: _money(data.outstandingLoanBalance),
+
+            subtitle: data.originalLoanAmount == null
+                ? '—'
+                : data.originalLoanAmount == 0
+                ? 'No active loans'
+                : '${_money(data.originalLoanAmount)} loan',
+
+            onTap: () => context.go('/farmer/finance'),
+          ),
+        ];
+
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+
+          children: cards.map((card) {
+            return SizedBox(width: width, child: card);
+          }).toList(),
+        );
+      },
+    );
+  }
+
+  Widget _statCard({
+    required String title,
+    required String value,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white,
+
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: border),
       ),
-      child: Column(
-        children: [
-          Row(
-            children: const [
-              Expanded(
-                child: Text(
-                  'Latest passbook entry',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF17231A),
-                  ),
+
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 90),
+
+          padding: const EdgeInsets.all(14),
+
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+
+            children: [
+              Text(
+                title,
+
+                style: const TextStyle(fontSize: 12, color: secondary),
+              ),
+
+              const SizedBox(height: 4),
+
+              Text(
+                value,
+
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: navy,
                 ),
               ),
+
+              const SizedBox(height: 4),
+
               Text(
-                '—',
-                style: TextStyle(color: Color(0xFF758075), fontSize: 11),
+                subtitle,
+
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: secondary,
+                  letterSpacing: 0.4,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 18),
-          _passbookRow('Gross weight', '— kg'),
-          const SizedBox(height: 12),
-          _passbookRow('Reductions', '— kg'),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(height: 1, color: Color(0xFFE8EDE8)),
-          ),
-          _passbookRow('Final weight', '— kg', isFinal: true),
-          const SizedBox(height: 8),
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Passbook values will appear when the collection '
-              'history API is connected.',
-              style: TextStyle(fontSize: 10, color: Color(0xFF899389)),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _passbookRow(String label, String value, {bool isFinal = false}) {
+  Widget _buildPassbookCard(BuildContext context, FarmerDashboard data) {
+    final entry = data.latestPassbookEntry;
+
+    return Material(
+      color: Colors.white,
+
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: border),
+      ),
+
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+
+        onTap: () => context.go('/farmer/passbook'),
+
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Latest passbook entry',
+
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: dark,
+                      ),
+                    ),
+                  ),
+
+                  Text(
+                    _date(entry?.collectionDate),
+
+                    style: const TextStyle(fontSize: 11, color: secondary),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 10),
+
+              if (entry == null)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+
+                  child: Text(
+                    'No passbook entries yet.',
+
+                    style: TextStyle(fontSize: 12, color: secondary),
+                  ),
+                )
+              else ...[
+                _weightRow('Gross weight', _weight(entry.grossWeightKg)),
+
+                const SizedBox(height: 7),
+
+                _weightRow(
+                  'Reductions',
+                  '− ${_weight(entry.reductionsKg)}',
+                  color: const Color(0xFFB42318),
+                ),
+
+                const Divider(color: border, height: 18),
+
+                _weightRow(
+                  'Final weight',
+                  _weight(entry.finalWeightKg),
+                  color: navy,
+                  emphasized: true,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _weightRow(
+    String label,
+    String value, {
+    Color color = dark,
+    bool emphasized = false,
+  }) {
     return Row(
       children: [
         Expanded(
           child: Text(
             label,
+
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: isFinal ? FontWeight.w800 : FontWeight.w500,
-              color: const Color(0xFF687468),
+              fontSize: 13,
+              color: emphasized ? dark : secondary,
             ),
           ),
         ),
+
         Text(
           value,
+
           style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: isFinal ? const Color(0xFF28683A) : const Color(0xFF17231A),
+            color: color,
+            fontSize: emphasized ? 16 : 13,
+
+            fontWeight: emphasized ? FontWeight.w800 : FontWeight.w600,
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildError(String message, VoidCallback onRetry) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+
+          children: [
+            const Icon(Icons.cloud_off_outlined, size: 48, color: secondary),
+
+            const SizedBox(height: 16),
+
+            const Text(
+              'Unable to load dashboard',
+
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: navy,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Text(
+              message,
+              textAlign: TextAlign.center,
+
+              style: const TextStyle(color: secondary),
+            ),
+
+            const SizedBox(height: 16),
+
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _greeting() {
+    final hour = DateTime.now().hour;
+
+    if (hour < 12) return 'Good morning';
+
+    if (hour < 17) return 'Good afternoon';
+
+    return 'Good evening';
+  }
+
+  String _weight(double? value) {
+    if (value == null) return '—';
+
+    return '${NumberFormat('#,##0.##', 'en').format(value)} kg';
+  }
+
+  String _money(double? value) {
+    if (value == null) return '—';
+
+    return 'Rs. ${NumberFormat('#,##0.##', 'en').format(value)}';
+  }
+
+  String _date(DateTime? value) {
+    if (value == null) return '—';
+
+    return DateFormat('dd/MM', 'en').format(value.toLocal());
+  }
+
+  BoxDecoration _cardDecoration() {
+    return BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: border),
     );
   }
 }
