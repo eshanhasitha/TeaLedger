@@ -151,6 +151,9 @@ namespace TeaLedger.API.Migrations
                     b.Property<Guid>("FarmerId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("NumberOfBags")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("RequestedAt")
                         .HasColumnType("timestamp with time zone");
 

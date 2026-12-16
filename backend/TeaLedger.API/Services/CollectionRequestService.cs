@@ -19,16 +19,26 @@ public class CollectionRequestService
         _notifications = notifications;
     }
 
+    
     public async Task<CollectionRequestDto> CreateAsync(
         Guid farmerUserId,
         CreateCollectionRequestDto input,
         CancellationToken ct)
     {
-        if (input.EstimatedQuantityKg <= 0 ||
+        if (input.EstimatedQuantityKg < 0.01m ||
             input.EstimatedQuantityKg > 10000)
         {
             throw new ArgumentException(
-                "Estimated quantity must be between 0 and 10,000 kg.");
+                "Estimated quantity must be between " +
+                "0.01 and 10,000 kg.");
+        }
+
+        if (input.NumberOfBags.HasValue &&
+            (input.NumberOfBags.Value < 1 ||
+            input.NumberOfBags.Value > 1000))
+        {
+            throw new ArgumentException(
+                "Number of bags must be between 1 and 1000.");
         }
 
         var farmer = await _db.Farmers
@@ -36,7 +46,8 @@ public class CollectionRequestService
             .Include(x => x.Collector)
                 .ThenInclude(x => x!.User)
             .SingleOrDefaultAsync(
-                x => x.UserId == farmerUserId, ct);
+                x => x.UserId == farmerUserId,
+                ct);
 
         if (farmer == null ||
             !farmer.IsActive ||
@@ -58,7 +69,8 @@ public class CollectionRequestService
             .AnyAsync(x =>
                 x.FarmerId == farmer.Id &&
                 (x.Status == CollectionRequestStatus.Pending ||
-                 x.Status == CollectionRequestStatus.Accepted), ct);
+                x.Status == CollectionRequestStatus.Accepted),
+                ct);
 
         if (hasActiveRequest)
         {
@@ -70,8 +82,14 @@ public class CollectionRequestService
         {
             Id = Guid.NewGuid(),
             FarmerId = farmer.Id,
-            EstimatedQuantityKg = input.EstimatedQuantityKg,
+
+            EstimatedQuantityKg =
+                input.EstimatedQuantityKg,
+
+            NumberOfBags = input.NumberOfBags,
+
             Status = CollectionRequestStatus.Pending,
+
             RequestedAt = DateTime.UtcNow
         };
 
@@ -79,13 +97,23 @@ public class CollectionRequestService
 
         await _db.SaveChangesAsync(ct);
 
+        var bagDescription = request.NumberOfBags.HasValue
+            ? $" in {request.NumberOfBags.Value} bags"
+            : string.Empty;
+
         await _notifications.NotifyAsync(
             farmer.Collector.UserId,
+
             "New tea-ready request",
+
             $"{farmer.User.FullName} reported " +
-            $"{input.EstimatedQuantityKg} kg of tea leaves ready.",
+            $"{request.EstimatedQuantityKg} kg of tea leaves" +
+            $"{bagDescription} ready for collection.",
+
             "CollectionRequest",
+
             request.Id,
+
             ct);
 
         return Map(request, farmer);
@@ -109,6 +137,7 @@ public class CollectionRequestService
                 FarmerName = x.Farmer.User.FullName,
                 FarmerCode = x.Farmer.FarmerCode,
                 EstimatedQuantityKg = x.EstimatedQuantityKg,
+                NumberOfBags = x.NumberOfBags,
                 Status = x.Status,
                 RequestedAt = x.RequestedAt,
                 RespondedAt = x.RespondedAt,
@@ -149,6 +178,7 @@ public class CollectionRequestService
                 FarmerName = x.Farmer.User.FullName,
                 FarmerCode = x.Farmer.FarmerCode,
                 EstimatedQuantityKg = x.EstimatedQuantityKg,
+                NumberOfBags = x.NumberOfBags,
                 Status = x.Status,
                 RequestedAt = x.RequestedAt,
                 RespondedAt = x.RespondedAt,
@@ -233,6 +263,7 @@ public class CollectionRequestService
                 FarmerName = x.Farmer.User.FullName,
                 FarmerCode = x.Farmer.FarmerCode,
                 EstimatedQuantityKg = x.EstimatedQuantityKg,
+                NumberOfBags = x.NumberOfBags,
                 Status = x.Status,
                 RequestedAt = x.RequestedAt,
                 RespondedAt = x.RespondedAt,
@@ -241,6 +272,7 @@ public class CollectionRequestService
             .ToListAsync(ct);
     }
 
+    
     private static CollectionRequestDto Map(
         CollectionRequest request,
         Farmer farmer)
@@ -248,13 +280,24 @@ public class CollectionRequestService
         return new CollectionRequestDto
         {
             Id = request.Id,
-            FarmerId = request.FarmerId,
+
+            FarmerId = farmer.Id,
+
             FarmerName = farmer.User.FullName,
+
             FarmerCode = farmer.FarmerCode,
-            EstimatedQuantityKg = request.EstimatedQuantityKg,
+
+            EstimatedQuantityKg =
+                request.EstimatedQuantityKg,
+
+            NumberOfBags = request.NumberOfBags,
+
             Status = request.Status,
+
             RequestedAt = request.RequestedAt,
+
             RespondedAt = request.RespondedAt,
+
             CollectorNote = request.CollectorNote
         };
     }
