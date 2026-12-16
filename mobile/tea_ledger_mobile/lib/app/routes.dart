@@ -16,6 +16,7 @@ import '../features/authentication/presentation/change_password_screen.dart';
 import '../features/collector/collection_requests/collection_request_screen.dart';
 import '../features/collector/farmers/farmer_list_screen.dart';
 import '../features/collector/farmers/farmer_details_screen.dart';
+import '../features/farmer/passbook/farmer_passbook_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
@@ -81,9 +82,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/farmer/passbook',
-                builder: (context, state) => const DashboardSectionPlaceholder(
-                  title: 'Digital Passbook',
-                ),
+                builder: (context, state) =>
+                    const FarmerPassbookScreen(),
               ),
             ],
           ),

@@ -28,4 +28,7 @@ class ApiEndpoints {
 
   // Collector profile.
   static const String collectorProfile = '/api/collector/profile';
+
+  // Farmer digital passbook.
+  static const String farmerPassbook = '/api/farmers/me/passbook';
 }
