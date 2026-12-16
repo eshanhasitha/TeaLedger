@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -40,12 +40,6 @@ class FarmerShellScaffold extends ConsumerWidget {
               fullName: fullName,
               onNotifications: () => _showComingSoon(context, 'Notifications'),
               onProfile: () => context.push('/farmer/profile'),
-              onLogout: () async {
-                await ref.read(authControllerProvider).logout();
-                if (context.mounted) {
-                  context.go('/login');
-                }
-              },
             ),
             Expanded(
               child: navigationShell,
@@ -99,12 +93,6 @@ class CollectorShellScaffold extends ConsumerWidget {
               fullName: fullName,
               onNotifications: () => _showComingSoon(context, 'Notifications'),
               onProfile: () => context.push('/collector/profile'),
-              onLogout: () async {
-                await ref.read(authControllerProvider).logout();
-                if (context.mounted) {
-                  context.go('/login');
-                }
-              },
             ),
             Expanded(
               child: navigationShell,
