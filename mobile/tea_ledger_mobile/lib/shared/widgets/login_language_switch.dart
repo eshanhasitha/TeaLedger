@@ -1,10 +1,6 @@
-
 import 'package:flutter/material.dart';
 
-enum LoginLanguage {
-  english,
-  sinhala,
-}
+enum LoginLanguage { english, sinhala }
 
 class LoginLanguageSwitch extends StatelessWidget {
   const LoginLanguageSwitch({
@@ -31,23 +27,14 @@ class LoginLanguageSwitch extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildOption(
-            label: 'English',
-            value: LoginLanguage.english,
-          ),
-          _buildOption(
-            label: 'Sinhala',
-            value: LoginLanguage.sinhala,
-          ),
+          _buildOption(label: 'English', value: LoginLanguage.english),
+          _buildOption(label: 'Sinhala', value: LoginLanguage.sinhala),
         ],
       ),
     );
   }
 
-  Widget _buildOption({
-    required String label,
-    required LoginLanguage value,
-  }) {
+  Widget _buildOption({required String label, required LoginLanguage value}) {
     final selected = language == value;
 
     return Semantics(
@@ -57,14 +44,9 @@ class LoginLanguageSwitch extends StatelessWidget {
         onTap: enabled ? () => onChanged(value) : null,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(
-            horizontal: 13,
-            vertical: 5,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
           decoration: BoxDecoration(
-            color: selected
-                ? Colors.white
-                : Colors.transparent,
+            color: selected ? Colors.white : Colors.transparent,
             borderRadius: BorderRadius.circular(25),
           ),
           child: Text(
@@ -72,9 +54,7 @@ class LoginLanguageSwitch extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: selected
-                  ? _navy
-                  : const Color(0xFF596579),
+              color: selected ? _navy : const Color(0xFF596579),
             ),
           ),
         ),
