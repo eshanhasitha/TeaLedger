@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,12 +9,10 @@ class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  ConsumerState<LoginScreen> createState() =>
-      _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState
-    extends ConsumerState<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _identifierController = TextEditingController();
@@ -36,8 +33,7 @@ class _LoginScreenState
   static const _placeholder = Color(0xFF8794A8);
   static const _border = Color(0xFFDCE3ED);
 
-  bool get _isSinhala =>
-      _language == LoginLanguage.sinhala;
+  bool get _isSinhala => _language == LoginLanguage.sinhala;
 
   String _tr(String english, String sinhala) {
     return _isSinhala ? sinhala : english;
@@ -68,14 +64,14 @@ class _LoginScreenState
     try {
       final auth = ref.read(authControllerProvider);
 
-      await auth.login(
+      final success = await auth.login(
         phoneNumber: _identifierController.text.trim(),
         password: _passwordController.text,
       );
 
       if (!mounted) return;
 
-      if (auth.isAuthenticated) {
+      if (success && auth.isAuthenticated) {
         if (auth.isFarmer) {
           context.go('/farmer');
         } else if (auth.isCollector) {
@@ -93,11 +89,15 @@ class _LoginScreenState
           });
         }
       } else {
+        final serverError = auth.errorMessage;
+
         setState(() {
-          _errorMessage = _tr(
-            'Login failed. Please check your credentials.',
-            'පිවිසීම අසාර්ථකයි. ඔබගේ තොරතුරු පරීක්ෂා කරන්න.',
-          );
+          _errorMessage = (serverError != null && serverError.trim().isNotEmpty)
+              ? serverError
+              : _tr(
+                  'Invalid phone number or password. Please try again.',
+                  'වැරදි දුරකථන අංකයක් හෝ මුරපදයකි. නැවත උත්සාහ කරන්න.',
+                );
         });
       }
     } catch (_) {
@@ -126,12 +126,7 @@ class _LoginScreenState
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: Text(
-            _tr(
-              'Forgot password?',
-              'මුරපදය අමතකද?',
-            ),
-          ),
+          title: Text(_tr('Forgot password?', 'මුරපදය අමතකද?')),
           content: Text(
             _tr(
               'Please contact your TeaLedger administrator '
@@ -142,8 +137,7 @@ class _LoginScreenState
           ),
           actions: [
             TextButton(
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(),
+              onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(_tr('OK', 'හරි')),
             ),
           ],
@@ -161,25 +155,17 @@ class _LoginScreenState
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
-              keyboardDismissBehavior:
-              ScrollViewKeyboardDismissBehavior.onDrag,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight,
-                ),
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: IntrinsicHeight(
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: 480,
-                      ),
+                      constraints: const BoxConstraints(maxWidth: 480),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          24, 24, 24, 24,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
                         child: Column(
-                          crossAxisAlignment:
-                          CrossAxisAlignment.stretch,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _buildLanguageSelector(),
 
@@ -243,11 +229,7 @@ class _LoginScreenState
                 color: const Color(0xFFE8F2E8),
                 borderRadius: BorderRadius.circular(24),
               ),
-              child: const Icon(
-                Icons.eco,
-                size: 56,
-                color: _green,
-              ),
+              child: const Icon(Icons.eco, size: 56, color: _green),
             );
           },
         ),
@@ -300,14 +282,10 @@ class _LoginScreenState
       key: _formKey,
       child: AutofillGroup(
         child: Column(
-          crossAxisAlignment:
-          CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildLabel(
-              _tr(
-                'Phone number or username',
-                'දුරකථන අංකය හෝ පරිශීලක නාමය',
-              ),
+              _tr('Phone number or username', 'දුරකථන අංකය හෝ පරිශීලක නාමය'),
             ),
 
             const SizedBox(height: 6),
@@ -317,14 +295,9 @@ class _LoginScreenState
               enabled: !_isSubmitting,
               keyboardType: TextInputType.text,
               textInputAction: TextInputAction.next,
-              autofillHints: const [
-                AutofillHints.username,
-              ],
+              autofillHints: const [AutofillHints.username],
               autocorrect: false,
-              style: const TextStyle(
-                fontSize: 14,
-                color: _navy,
-              ),
+              style: const TextStyle(fontSize: 14, color: _navy),
               decoration: _inputDecoration(
                 hint: _tr(
                   'Enter your phone number',
@@ -334,9 +307,15 @@ class _LoginScreenState
               onFieldSubmitted: (_) {
                 _passwordFocus.requestFocus();
               },
+              onChanged: (_) {
+                if (_errorMessage != null) {
+                  setState(() {
+                    _errorMessage = null;
+                  });
+                }
+              },
               validator: (value) {
-                if (value == null ||
-                    value.trim().isEmpty) {
+                if (value == null || value.trim().isEmpty) {
                   return _tr(
                     'Enter your phone number or username.',
                     'දුරකථන අංකය හෝ පරිශීලක නාමය ඇතුළත් කරන්න.',
@@ -349,9 +328,7 @@ class _LoginScreenState
 
             const SizedBox(height: 12),
 
-            _buildLabel(
-              _tr('Password', 'මුරපදය'),
-            ),
+            _buildLabel(_tr('Password', 'මුරපදය')),
 
             const SizedBox(height: 6),
 
@@ -360,31 +337,21 @@ class _LoginScreenState
               focusNode: _passwordFocus,
               enabled: !_isSubmitting,
               obscureText: _obscurePassword,
-              keyboardType:
-              TextInputType.visiblePassword,
+              keyboardType: TextInputType.visiblePassword,
               textInputAction: TextInputAction.done,
-              autofillHints: const [
-                AutofillHints.password,
-              ],
+              autofillHints: const [AutofillHints.password],
               autocorrect: false,
               enableSuggestions: false,
-              style: const TextStyle(
-                fontSize: 14,
-                color: _navy,
-              ),
+              style: const TextStyle(fontSize: 14, color: _navy),
               decoration: _inputDecoration(
-                hint: _tr(
-                  'Enter your password',
-                  'ඔබගේ මුරපදය ඇතුළත් කරන්න',
-                ),
+                hint: _tr('Enter your password', 'ඔබගේ මුරපදය ඇතුළත් කරන්න'),
                 suffixIcon: IconButton(
                   tooltip: _obscurePassword
                       ? _tr('Show password', 'මුරපදය පෙන්වන්න')
                       : _tr('Hide password', 'මුරපදය සඟවන්න'),
                   onPressed: () {
                     setState(() {
-                      _obscurePassword =
-                      !_obscurePassword;
+                      _obscurePassword = !_obscurePassword;
                     });
                   },
                   icon: Icon(
@@ -407,6 +374,13 @@ class _LoginScreenState
                 return null;
               },
               onFieldSubmitted: (_) => _login(),
+              onChanged: (_) {
+                if (_errorMessage != null) {
+                  setState(() {
+                    _errorMessage = null;
+                  });
+                }
+              },
             ),
 
             if (_errorMessage != null) ...[
@@ -422,14 +396,9 @@ class _LoginScreenState
 
             Center(
               child: TextButton(
-                onPressed: _isSubmitting
-                    ? null
-                    : _forgotPassword,
+                onPressed: _isSubmitting ? null : _forgotPassword,
                 child: Text(
-                  _tr(
-                    'Forgot password?',
-                    'මුරපදය අමතකද?',
-                  ),
+                  _tr('Forgot password?', 'මුරපදය අමතකද?'),
                   style: const TextStyle(
                     color: _navy,
                     fontSize: 14,
@@ -455,10 +424,7 @@ class _LoginScreenState
     );
   }
 
-  InputDecoration _inputDecoration({
-    required String hint,
-    Widget? suffixIcon,
-  }) {
+  InputDecoration _inputDecoration({required String hint, Widget? suffixIcon}) {
     return InputDecoration(
       hintText: hint,
       hintStyle: const TextStyle(
@@ -470,20 +436,13 @@ class _LoginScreenState
       filled: true,
       fillColor: Colors.white,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 15,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
       border: _outlineBorder(_border),
       enabledBorder: _outlineBorder(_border),
       focusedBorder: _outlineBorder(_navy),
       disabledBorder: _outlineBorder(_border),
-      errorBorder: _outlineBorder(
-        const Color(0xFFB42318),
-      ),
-      focusedErrorBorder: _outlineBorder(
-        const Color(0xFFB42318),
-      ),
+      errorBorder: _outlineBorder(const Color(0xFFB42318)),
+      focusedErrorBorder: _outlineBorder(const Color(0xFFB42318)),
       errorMaxLines: 3,
     );
   }
@@ -491,10 +450,7 @@ class _LoginScreenState
   OutlineInputBorder _outlineBorder(Color color) {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: BorderSide(
-        color: color,
-        width: 1,
-      ),
+      borderSide: BorderSide(color: color, width: 1),
     );
   }
 
@@ -507,8 +463,7 @@ class _LoginScreenState
         style: ElevatedButton.styleFrom(
           backgroundColor: _navy,
           foregroundColor: Colors.white,
-          disabledBackgroundColor:
-          const Color(0xFF71829B),
+          disabledBackgroundColor: const Color(0xFF71829B),
           disabledForegroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -517,20 +472,20 @@ class _LoginScreenState
         ),
         child: _isSubmitting
             ? const SizedBox(
-          height: 20,
-          width: 20,
-          child: CircularProgressIndicator(
-            color: Colors.white,
-            strokeWidth: 2,
-          ),
-        )
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
             : Text(
-          _tr('Log in', 'පිවිසෙන්න'),
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+                _tr('Log in', 'පිවිසෙන්න'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
       ),
     );
   }
@@ -541,26 +496,17 @@ class _LoginScreenState
       decoration: BoxDecoration(
         color: const Color(0xFFFEF3F2),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: const Color(0xFFFECDCA),
-        ),
+        border: Border.all(color: const Color(0xFFFECDCA)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.error_outline,
-            size: 19,
-            color: Color(0xFFB42318),
-          ),
+          const Icon(Icons.error_outline, size: 19, color: Color(0xFFB42318)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               _errorMessage!,
-              style: const TextStyle(
-                color: Color(0xFFB42318),
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: Color(0xFFB42318), fontSize: 12),
             ),
           ),
         ],

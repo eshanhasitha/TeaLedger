@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
+import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,10 +37,7 @@ class _TeaLedgerAppState extends ConsumerState<TeaLedgerApp> {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [
-        Locale('en', ''),
-        Locale('si', ''),
-      ],
+      supportedLocales: const [Locale('en', ''), Locale('si', '')],
     );
   }
 }

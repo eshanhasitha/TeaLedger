@@ -18,7 +18,7 @@ import '../features/collector/farmers/farmer_list_screen.dart';
 import '../features/collector/farmers/farmer_details_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final auth = ref.watch(authControllerProvider);
+  final auth = ref.read(authControllerProvider);
 
   return GoRouter(
     initialLocation: '/splash',
