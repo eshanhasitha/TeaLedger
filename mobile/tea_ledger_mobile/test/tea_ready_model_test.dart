@@ -1,47 +1,97 @@
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:tea_ledger_mobile/features/farmer/tea_ready/tea_ready_model.dart';
 
+import 'package:tea_ledger_mobile/features/farmer/tea_ready/tea_ready_controller.dart';
+
+Map<String, dynamic> response({
+  Object status = 0,
+  int? bags = 3,
+  String requestedAt = '2026-12-16T08:00:00Z',
+}) {
+  return {
+    'id': 'request-001',
+    'farmerId': 'farmer-001',
+    'farmerName': 'Kamal Perera',
+    'farmerCode': '8492',
+    'estimatedQuantityKg': 30,
+    'numberOfBags': bags,
+    'status': status,
+    'requestedAt': requestedAt,
+    'respondedAt': null,
+    'collectorNote': null,
+  };
+}
+
 void main() {
-  group('TeaReadyRequest model', () {
-    test('parses a backend response with numeric status', () {
-      final request = TeaReadyRequest.fromJson({
-        'id': 'request-001',
-        'farmerId': 'farmer-001',
-        'farmerName': 'Test Farmer',
-        'farmerCode': 'F001',
-        'estimatedQuantityKg': 25.5,
-        'status': 0,
-        'requestedAt': '2026-11-26T08:30:00Z',
-        'respondedAt': null,
-        'collectorNote': null,
-      });
+  test('parses quantity and number of bags', () {
+    final request = TeaReadyRequest.fromJson(response());
 
-      expect(request.id, 'request-001');
-      expect(request.estimatedQuantityKg, 25.5);
-      expect(request.status, CollectionRequestStatus.pending);
-      expect(request.respondedAt, isNull);
-    });
+    expect(request.estimatedQuantityKg, 30);
+    expect(request.numberOfBags, 3);
+    expect(request.status, CollectionRequestStatus.pending);
+  });
 
-    test('parses a backend response with string status', () {
-      final request = TeaReadyRequest.fromJson({
-        'id': 'request-002',
-        'farmerId': 'farmer-001',
-        'farmerName': 'Test Farmer',
-        'farmerCode': 'F001',
-        'estimatedQuantityKg': 30,
-        'status': 'Accepted',
-        'requestedAt': '2026-11-26T08:30:00Z',
-        'respondedAt': '2026-11-26T09:00:00Z',
-        'collectorNote': 'Collection scheduled.',
-      });
+  test('supports older requests without bag count', () {
+    final request = TeaReadyRequest.fromJson(response(bags: null));
 
-      expect(request.status, CollectionRequestStatus.accepted);
-      expect(request.collectorNote, 'Collection scheduled.');
-      expect(request.respondedAt, isNotNull);
-    });
+    expect(request.numberOfBags, isNull);
+  });
 
-    test('displays readable status labels', () {
-      expect(CollectionRequestStatus.notCollected.displayName, 'Not Collected');
-    });
+  test('parses all numeric statuses', () {
+    for (var i = 0; i < 6; i++) {
+      expect(
+        CollectionRequestStatus.fromJson(i),
+        CollectionRequestStatus.values[i],
+      );
+    }
+  });
+
+  test('parses string statuses', () {
+    expect(
+      CollectionRequestStatus.fromJson('Pending'),
+      CollectionRequestStatus.pending,
+    );
+
+    expect(
+      CollectionRequestStatus.fromJson('NotCollected'),
+      CollectionRequestStatus.notCollected,
+    );
+  });
+
+  test('active request prevents another submission', () {
+    final requests = [TeaReadyRequest.fromJson(response(status: 1))];
+
+    expect(hasActiveTeaReadyRequest(requests), isTrue);
+  });
+
+  test('completed request is not active', () {
+    final requests = [TeaReadyRequest.fromJson(response(status: 5))];
+
+    expect(hasActiveTeaReadyRequest(requests), isFalse);
+  });
+
+  test('today uses Sri Lankan calendar boundaries', () {
+    final request = TeaReadyRequest.fromJson(
+      response(requestedAt: '2026-12-15T20:00:00Z'),
+    );
+
+    final result = findTodaysRequest([
+      request,
+    ], now: DateTime.parse('2026-12-16T05:00:00Z'));
+
+    expect(result?.id, request.id);
+  });
+
+  test('previous-day request is excluded from today', () {
+    final request = TeaReadyRequest.fromJson(
+      response(requestedAt: '2026-12-15T08:00:00Z'),
+    );
+
+    final result = findTodaysRequest([
+      request,
+    ], now: DateTime.parse('2026-12-16T05:00:00Z'));
+
+    expect(result, isNull);
   });
 }

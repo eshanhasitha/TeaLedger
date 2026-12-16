@@ -16,6 +16,7 @@ import '../features/authentication/presentation/change_password_screen.dart';
 import '../features/collector/collection_requests/collection_request_screen.dart';
 import '../features/collector/farmers/farmer_list_screen.dart';
 import '../features/collector/farmers/farmer_details_screen.dart';
+import '../features/farmer/passbook/farmer_passbook_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
@@ -54,14 +55,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return FarmerShellScaffold(navigationShell: navigationShell);
+          return FarmerShellScaffold(
+            navigationShell: navigationShell,
+            isTeaReady: state.uri.path == '/farmer/tea-ready',
+          );
         },
         branches: [
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/farmer',
+
                 builder: (context, state) => const FarmerDashboardScreen(),
+
+                routes: [
+                  GoRoute(
+                    path: 'tea-ready',
+
+                    builder: (context, state) => const TeaReadyScreen(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -69,9 +82,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/farmer/passbook',
-                builder: (context, state) => const DashboardSectionPlaceholder(
-                  title: 'Digital Passbook',
-                ),
+                builder: (context, state) =>
+                    const FarmerPassbookScreen(),
               ),
             ],
           ),
@@ -106,10 +118,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       GoRoute(
-        path: '/farmer/tea-ready',
-        builder: (context, state) => const TeaReadyScreen(),
-      ),
-      GoRoute(
         path: '/farmer/profile',
         builder: (context, state) => const FarmerProfileScreen(),
       ),
@@ -141,7 +149,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       return FarmerDetailsScreen(farmerId: farmerId);
                     },
                   ),
-                ],  
+                ],
               ),
             ],
           ),

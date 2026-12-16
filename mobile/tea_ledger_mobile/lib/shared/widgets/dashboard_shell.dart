@@ -12,14 +12,17 @@ class FarmerShellScaffold extends ConsumerWidget {
   const FarmerShellScaffold({
     super.key,
     required this.navigationShell,
+    this.isTeaReady = false,
   });
 
   final StatefulNavigationShell navigationShell;
 
-  void _showComingSoon(BuildContext context, String feature) {
+  final bool isTeaReady;
+
+  void _showNotifications(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature will be implemented in an upcoming day.'),
+      const SnackBar(
+        content: Text('Notification screen is not implemented yet.'),
       ),
     );
   }
@@ -27,45 +30,150 @@ class FarmerShellScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
+
     final fullName = auth.user?.fullName ?? 'Farmer';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9F7),
+      backgroundColor: const Color(0xFFF5F7FA),
+
       body: SafeArea(
         bottom: false,
+
         child: Column(
           children: [
-            DashboardHeader(
-              roleLabel: 'Farmer Portal',
-              fullName: fullName,
-              onNotifications: () => _showComingSoon(context, 'Notifications'),
-              onProfile: () => context.push('/farmer/profile'),
-            ),
-            Expanded(
-              child: navigationShell,
-            ),
+            if (isTeaReady)
+              _buildTeaReadyHeader(context, fullName)
+            else
+              DashboardHeader(
+                roleLabel: 'Farmer Portal',
+
+                fullName: fullName,
+
+                onNotifications: () => _showNotifications(context),
+
+                onProfile: () => context.push('/farmer/profile'),
+              ),
+
+            Expanded(child: navigationShell),
           ],
         ),
       ),
+
       bottomNavigationBar: DashboardBottomNav(
         items: FarmerDashboardScreen.navItems,
+
         selectedIndex: navigationShell.currentIndex,
+
         onTap: (index) {
           navigationShell.goBranch(
             index,
+
             initialLocation: index == navigationShell.currentIndex,
           );
         },
       ),
     );
   }
+
+  Widget _buildTeaReadyHeader(BuildContext context, String fullName) {
+    const navy = Color(0xFF193458);
+
+    final names = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((name) => name.isNotEmpty)
+        .toList();
+
+    final initials = names.isEmpty
+        ? 'F'
+        : names.length == 1
+        ? names.first[0].toUpperCase()
+        : '${names.first[0]}${names.last[0]}'.toUpperCase();
+
+    return Container(
+      height: 60,
+
+      padding: const EdgeInsets.only(left: 4, right: 16),
+
+      decoration: const BoxDecoration(
+        color: Colors.white,
+
+        border: Border(bottom: BorderSide(color: Color(0xFFE1E5E9))),
+      ),
+
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/farmer');
+              }
+            },
+
+            icon: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 18,
+              color: navy,
+            ),
+          ),
+
+          const Expanded(
+            child: Text(
+              'Tea Ready',
+
+              style: TextStyle(
+                color: navy,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+
+          IconButton(
+            tooltip: 'Notifications',
+
+            onPressed: () => _showNotifications(context),
+
+            icon: const Icon(
+              Icons.notifications_none_rounded,
+              color: navy,
+              size: 23,
+            ),
+          ),
+
+          InkWell(
+            borderRadius: BorderRadius.circular(30),
+
+            onTap: () => context.push('/farmer/profile'),
+
+            child: CircleAvatar(
+              radius: 16,
+
+              backgroundColor: const Color(0xFFD9E5FC),
+
+              child: Text(
+                initials,
+
+                style: const TextStyle(
+                  color: navy,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class CollectorShellScaffold extends ConsumerWidget {
-  const CollectorShellScaffold({
-    super.key,
-    required this.navigationShell,
-  });
+  const CollectorShellScaffold({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
@@ -94,9 +202,7 @@ class CollectorShellScaffold extends ConsumerWidget {
               onNotifications: () => _showComingSoon(context, 'Notifications'),
               onProfile: () => context.push('/collector/profile'),
             ),
-            Expanded(
-              child: navigationShell,
-            ),
+            Expanded(child: navigationShell),
           ],
         ),
       ),
