@@ -7,56 +7,38 @@ enum CollectionRequestStatus {
   collected;
 
   static CollectionRequestStatus fromJson(Object value) {
-    if (value is int) {
-      const statuses = CollectionRequestStatus.values;
+    final numeric = int.tryParse(value.toString());
 
-      if (value >= 0 && value < statuses.length) {
-        return statuses[value];
-      }
-
-      throw FormatException('Unknown collection request status: $value');
+    if (numeric != null && numeric >= 0 && numeric < values.length) {
+      return values[numeric];
     }
 
-    final normalized = value
-        .toString()
-        .toLowerCase()
-        .replaceAll('_', '')
-        .replaceAll('-', '');
+    final normalized = value.toString().toLowerCase().replaceAll(
+      RegExp(r'[\s_-]'),
+      '',
+    );
 
-    switch (normalized) {
-      case 'pending':
-        return CollectionRequestStatus.pending;
-      case 'accepted':
-        return CollectionRequestStatus.accepted;
-      case 'rejected':
-        return CollectionRequestStatus.rejected;
-      case 'cancelled':
-        return CollectionRequestStatus.cancelled;
-      case 'notcollected':
-        return CollectionRequestStatus.notCollected;
-      case 'collected':
-        return CollectionRequestStatus.collected;
-      default:
-        throw FormatException('Unknown collection request status: $value');
-    }
+    return switch (normalized) {
+      'pending' => pending,
+      'accepted' => accepted,
+      'rejected' => rejected,
+      'cancelled' => cancelled,
+      'notcollected' => notCollected,
+      'collected' => collected,
+      _ => throw FormatException('Unknown collection request status: $value'),
+    };
   }
 
-  String get displayName {
-    switch (this) {
-      case CollectionRequestStatus.pending:
-        return 'Pending';
-      case CollectionRequestStatus.accepted:
-        return 'Accepted';
-      case CollectionRequestStatus.rejected:
-        return 'Rejected';
-      case CollectionRequestStatus.cancelled:
-        return 'Cancelled';
-      case CollectionRequestStatus.notCollected:
-        return 'Not Collected';
-      case CollectionRequestStatus.collected:
-        return 'Collected';
-    }
-  }
+  String get displayName => switch (this) {
+    pending => 'Pending',
+    accepted => 'Accepted',
+    rejected => 'Rejected',
+    cancelled => 'Cancelled',
+    notCollected => 'Not Collected',
+    collected => 'Collected',
+  };
+
+  bool get isActive => this == pending || this == accepted;
 }
 
 class TeaReadyRequest {
@@ -68,6 +50,7 @@ class TeaReadyRequest {
     required this.estimatedQuantityKg,
     required this.status,
     required this.requestedAt,
+    this.numberOfBags,
     this.respondedAt,
     this.collectorNote,
   });
@@ -76,24 +59,39 @@ class TeaReadyRequest {
   final String farmerId;
   final String farmerName;
   final String farmerCode;
+
   final double estimatedQuantityKg;
+  final int? numberOfBags;
+
   final CollectionRequestStatus status;
+
   final DateTime requestedAt;
   final DateTime? respondedAt;
+
   final String? collectorNote;
 
   factory TeaReadyRequest.fromJson(Map<String, dynamic> json) {
     return TeaReadyRequest(
-      id: json['id'].toString(),
-      farmerId: json['farmerId'].toString(),
+      id: json['id'] as String,
+
+      farmerId: json['farmerId'] as String,
+
       farmerName: json['farmerName']?.toString() ?? '',
+
       farmerCode: json['farmerCode']?.toString() ?? '',
+
       estimatedQuantityKg: (json['estimatedQuantityKg'] as num).toDouble(),
+
+      numberOfBags: (json['numberOfBags'] as num?)?.toInt(),
+
       status: CollectionRequestStatus.fromJson(json['status'] as Object),
-      requestedAt: DateTime.parse(json['requestedAt'].toString()),
+
+      requestedAt: DateTime.parse(json['requestedAt'] as String),
+
       respondedAt: json['respondedAt'] == null
           ? null
-          : DateTime.parse(json['respondedAt'].toString()),
+          : DateTime.parse(json['respondedAt'] as String),
+
       collectorNote: json['collectorNote']?.toString(),
     );
   }

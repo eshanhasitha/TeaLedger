@@ -1,95 +1,63 @@
-import 'package:flutter/foundation.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart' show ChangeNotifierProvider;
 
 import '../../../core/auth/auth_providers.dart';
 import 'tea_ready_model.dart';
 import 'tea_ready_repository.dart';
 
 final teaReadyRepositoryProvider = Provider<TeaReadyRepository>((ref) {
-  return TeaReadyRepository(ref.read(apiClientProvider));
+  return TeaReadyRepository(ref.watch(apiClientProvider));
 });
 
-final teaReadyControllerProvider = ChangeNotifierProvider<TeaReadyController>((
-  ref,
-) {
-  return TeaReadyController(ref.read(teaReadyRepositoryProvider));
-});
+final teaReadyRequestsProvider =
+    FutureProvider.autoDispose<List<TeaReadyRequest>>((ref) async {
+      final auth = ref.watch(authControllerProvider);
 
-class TeaReadyController extends ChangeNotifier {
-  TeaReadyController(this._repository);
+      if (!auth.isAuthenticated || !auth.isFarmer) {
+        throw StateError('An authenticated Farmer is required.');
+      }
 
-  final TeaReadyRepository _repository;
+      final cancelToken = CancelToken();
 
-  List<TeaReadyRequest> _requests = [];
+      ref.onDispose(() {
+        cancelToken.cancel();
+      });
 
-  bool _isLoading = false;
-  bool _isSubmitting = false;
-  String? _errorMessage;
-  String? _successMessage;
+      final repository = ref.watch(teaReadyRepositoryProvider);
 
-  List<TeaReadyRequest> get requests => List.unmodifiable(_requests);
+      return repository.getMyRequests(cancelToken: cancelToken);
+    });
 
-  bool get isLoading => _isLoading;
-  bool get isSubmitting => _isSubmitting;
+TeaReadyRequest? findTodaysRequest(
+  List<TeaReadyRequest> requests, {
+  DateTime? now,
+}) {
+  // Sri Lankan calendar day (UTC+05:30).
+  final today = (now ?? DateTime.now()).toUtc().add(
+    const Duration(hours: 5, minutes: 30),
+  );
 
-  String? get errorMessage => _errorMessage;
-  String? get successMessage => _successMessage;
+  TeaReadyRequest? latest;
 
-  Future<void> loadRequests() async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+  for (final request in requests) {
+    final date = request.requestedAt.toUtc().add(
+      const Duration(hours: 5, minutes: 30),
+    );
 
-    try {
-      _requests = await _repository.getMyRequests();
-    } catch (error) {
-      _errorMessage = _repository.getErrorMessage(error);
-    } finally {
-      _isLoading = false;
-      notifyListeners();
+    final sameDay =
+        date.year == today.year &&
+        date.month == today.month &&
+        date.day == today.day;
+
+    if (sameDay &&
+        (latest == null || request.requestedAt.isAfter(latest.requestedAt))) {
+      latest = request;
     }
   }
 
-  Future<bool> submitRequest({required double estimatedQuantityKg}) async {
-    if (_isSubmitting) return false;
+  return latest;
+}
 
-    if (estimatedQuantityKg <= 0 || estimatedQuantityKg > 10000) {
-      _errorMessage =
-          'Quantity must be greater than 0 and no more than 10,000 kg.';
-      notifyListeners();
-      return false;
-    }
-
-    _isSubmitting = true;
-    _errorMessage = null;
-    _successMessage = null;
-    notifyListeners();
-
-    try {
-      final createdRequest = await _repository.createRequest(
-        estimatedQuantityKg: estimatedQuantityKg,
-      );
-
-      _requests = [
-        createdRequest,
-        ..._requests.where((item) => item.id != createdRequest.id),
-      ];
-
-      _successMessage = 'Your tea-ready request was submitted successfully.';
-      return true;
-    } catch (error) {
-      _errorMessage = _repository.getErrorMessage(error);
-      return false;
-    } finally {
-      _isSubmitting = false;
-      notifyListeners();
-    }
-  }
-
-  void clearMessages() {
-    _errorMessage = null;
-    _successMessage = null;
-    notifyListeners();
-  }
+bool hasActiveTeaReadyRequest(List<TeaReadyRequest> requests) {
+  return requests.any((request) => request.status.isActive);
 }

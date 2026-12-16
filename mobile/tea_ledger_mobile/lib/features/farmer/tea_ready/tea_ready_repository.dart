@@ -11,10 +11,15 @@ class TeaReadyRepository {
 
   Future<TeaReadyRequest> createRequest({
     required double estimatedQuantityKg,
+    required int numberOfBags,
   }) async {
     final response = await _apiClient.dio.post(
       ApiEndpoints.createTeaReadyRequest,
-      data: {'estimatedQuantityKg': estimatedQuantityKg},
+
+      data: {
+        'estimatedQuantityKg': estimatedQuantityKg,
+        'numberOfBags': numberOfBags,
+      },
     );
 
     return TeaReadyRequest.fromJson(
@@ -22,50 +27,59 @@ class TeaReadyRepository {
     );
   }
 
-  Future<List<TeaReadyRequest>> getMyRequests() async {
-    final response = await _apiClient.dio.get(ApiEndpoints.myTeaReadyRequests);
+  Future<List<TeaReadyRequest>> getMyRequests({
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.dio.get(
+      ApiEndpoints.myTeaReadyRequests,
+      cancelToken: cancelToken,
+    );
 
-    final data = response.data;
-
-    if (data is! List) {
-      throw const FormatException('Unexpected tea-ready request response.');
+    if (response.data is! List) {
+      throw const FormatException('Invalid collection request response.');
     }
 
-    return data
+    final requests = (response.data as List)
         .map(
           (item) =>
               TeaReadyRequest.fromJson(Map<String, dynamic>.from(item as Map)),
         )
         .toList();
+
+    requests.sort((a, b) => b.requestedAt.compareTo(a.requestedAt));
+
+    return requests;
   }
 
   String getErrorMessage(Object error) {
     if (error is DioException) {
-      final responseData = error.response?.data;
+      final data = error.response?.data;
 
-      if (responseData is Map && responseData['message'] != null) {
-        return responseData['message'].toString();
+      if (data is Map && data['message'] != null) {
+        return data['message'].toString();
       }
 
       switch (error.response?.statusCode) {
         case 400:
-          return 'Please enter a valid tea quantity.';
+          return 'Please check your quantity and bag count.';
+
         case 401:
-          return 'Your session has expired. Please log in again.';
+          return 'Your session has expired.';
+
         case 403:
-          return 'Only farmer accounts can submit tea-ready requests.';
+          return 'You cannot access this feature.';
+
         case 409:
-          return 'You already have an active tea-ready request.';
+          return 'You already have an active request.';
+
         case 500:
-          return 'Server error. Please try again later.';
+          return 'Server error. Refresh before trying again.';
       }
 
-      if (error.type == DioExceptionType.connectionTimeout ||
-          error.type == DioExceptionType.connectionError) {
-        return 'Cannot connect to TeaLedger. Check your internet connection.';
-      }
+      return 'Connection failed. Check your internet '
+          'connection and refresh before retrying.';
     }
 
-    return 'Something went wrong. Please try again.';
+    return 'Unable to process your request.';
   }
 }
