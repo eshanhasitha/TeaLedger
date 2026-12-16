@@ -43,11 +43,63 @@ public sealed record DailyCollectionMetricDto
     public decimal Earnings { get; init; }
 }
 
+public sealed record FarmerDashboardProfileDto
+{
+    public Guid FarmerId { get; init; }
+
+    public string FarmerCode { get; init; } = string.Empty;
+
+    public string FullName { get; init; } = string.Empty;
+
+    public string? CollectorName { get; init; }
+
+    public bool IsActive { get; init; }
+}
+
+public sealed record FarmerDashboardCollectionDto
+{
+    public Guid Id { get; init; }
+
+    public DateTime CollectionDate { get; init; }
+
+    public decimal GrossWeightKg { get; init; }
+
+    public decimal ReductionsKg { get; init; }
+
+    public decimal FinalWeightKg { get; init; }
+}
+
 public sealed record DashboardResponseDto
 {
     public DashboardSummaryDto Summary { get; init; } = new();
-    public IReadOnlyList<DailyCollectionMetricDto> DailyCollections { get; init; }
-        = Array.Empty<DailyCollectionMetricDto>();
+
+    public IReadOnlyList<DailyCollectionMetricDto> DailyCollections
+        { get; init; } = Array.Empty<DailyCollectionMetricDto>();
+
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization
+            .JsonIgnoreCondition.WhenWritingNull)]
+    public FarmerDashboardProfileDto? FarmerProfile { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization
+            .JsonIgnoreCondition.WhenWritingNull)]
+    public FarmerDashboardCollectionDto? LastCollection { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization
+            .JsonIgnoreCondition.WhenWritingNull)]
+    public FarmerDashboardCollectionDto? LatestPassbookEntry { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization
+            .JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? TeaPricePerKg { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization
+            .JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? OriginalLoanAmount { get; init; }
 }
 
 public sealed class DashboardService
@@ -281,15 +333,135 @@ public sealed class DashboardService
         DateOnly? to,
         CancellationToken ct)
     {
-        var farmer = _db.Farmers
+        var farmerQuery = _db.Farmers
             .AsNoTracking()
             .Where(x => x.UserId == farmerUserId);
 
-        if (!await farmer.AnyAsync(ct))
+        var farmer = await farmerQuery
+            .Select(x => new
+            {
+                x.Id,
+                x.CollectorId,
+                x.FarmerCode,
+                FullName = x.User.FullName,
+                IsActive = x.IsActive && x.User.IsActive,
+
+                CollectorName = x.Collector != null
+                    ? x.Collector.User.FullName
+                    : null
+            })
+            .SingleOrDefaultAsync(ct);
+
+        if (farmer is null)
+        {
             throw new UnauthorizedAccessException(
                 "Farmer profile not found.");
+        }
 
-        return await BuildAsync(farmer, from, to, ct);
+        if (!farmer.IsActive)
+        {
+            throw new UnauthorizedAccessException(
+                "Farmer account is inactive.");
+        }
+
+        var result = await BuildAsync(
+            farmerQuery,
+            from,
+            to,
+            ct);
+
+        // Latest completed collection, independent of the
+        // monthly reporting range.
+        var lastCollection = await _db.Collections
+            .AsNoTracking()
+            .Where(x =>
+                x.FarmerId == farmer.Id &&
+                (x.Status == CollectionStatus.Collected ||
+                 x.Status == CollectionStatus.Synced))
+            .OrderByDescending(x => x.CollectedAt)
+            .ThenByDescending(x => x.Id)
+            .Select(x => new FarmerDashboardCollectionDto
+            {
+                Id = x.Id,
+                CollectionDate = x.CollectedAt,
+                GrossWeightKg = x.GrossWeight,
+
+                ReductionsKg =
+                    x.WaterReduction +
+                    x.BagWeight +
+                    x.OtherReduction,
+
+                FinalWeightKg = x.FinalWeight
+            })
+            .FirstOrDefaultAsync(ct);
+
+        // Use the actual persisted passbook record.
+        var latestPassbookEntry = await _db.PassbookEntries
+            .AsNoTracking()
+            .Where(x =>
+                x.FarmerId == farmer.Id &&
+                (x.Collection.Status == CollectionStatus.Collected ||
+                 x.Collection.Status == CollectionStatus.Synced))
+            .OrderByDescending(x => x.Collection.CollectedAt)
+            .ThenByDescending(x => x.RecordedAt)
+            .ThenByDescending(x => x.Id)
+            .Select(x => new FarmerDashboardCollectionDto
+            {
+                Id = x.CollectionId,
+                CollectionDate = x.Collection.CollectedAt,
+                GrossWeightKg = x.GrossWeight,
+                ReductionsKg = x.TotalReduction,
+                FinalWeightKg = x.FinalWeight
+            })
+            .FirstOrDefaultAsync(ct);
+
+        // The original principal of all currently active loans.
+        var originalLoanAmount = await _db.Loans
+            .AsNoTracking()
+            .Where(x =>
+                x.FarmerId == farmer.Id &&
+                x.Status == LoanStatus.Active)
+            .SumAsync(
+                x => (decimal?)x.PrincipalAmount,
+                ct) ?? 0m;
+
+        var reportingDate = result.Summary.ToUtc;
+
+        decimal? teaPricePerKg = null;
+
+        if (farmer.CollectorId.HasValue)
+        {
+            teaPricePerKg = await _db.TeaPrices
+                .AsNoTracking()
+                .Where(x =>
+                    x.CollectorId == farmer.CollectorId.Value &&
+                    x.Year == reportingDate.Year &&
+                    x.Month == reportingDate.Month &&
+                    x.EffectiveFrom <= reportingDate)
+                .OrderByDescending(x => x.EffectiveFrom)
+                .Select(x => (decimal?)x.PricePerKg)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        return result with
+        {
+            FarmerProfile = new FarmerDashboardProfileDto
+            {
+                FarmerId = farmer.Id,
+                FarmerCode = farmer.FarmerCode,
+                FullName = farmer.FullName,
+                CollectorName = farmer.CollectorName,
+                IsActive = farmer.IsActive
+            },
+
+            LastCollection = lastCollection,
+
+            LatestPassbookEntry = latestPassbookEntry,
+
+            OriginalLoanAmount = originalLoanAmount,
+
+            TeaPricePerKg = teaPricePerKg
+        };
     }
 
     public async Task<DashboardResponseDto> GetCollectorAsync(
