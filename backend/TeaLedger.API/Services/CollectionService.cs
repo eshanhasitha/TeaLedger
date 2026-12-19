@@ -110,11 +110,22 @@ public class CollectionService : ICollectionService
         // that collection creation failed.
         try
         {
+            var collectionDate = collection.CollectedAt
+                .ToUniversalTime()
+                .AddHours(5.5)
+                .ToString(
+                    "dd/MM",
+                    System.Globalization.CultureInfo.InvariantCulture);
+
+            var finalWeight = collection.FinalWeight.ToString(
+                "0.##",
+                System.Globalization.CultureInfo.InvariantCulture);
+
             await _notifications.NotifyAsync(
                 request.Farmer.UserId,
-                "Tea collection confirmed",
-                $"Your tea collection has been recorded. " +
-                $"Collection ID: {collection.Id}",
+                "Collection recorded",
+                $"{collectionDate} · Final weight " +
+                $"{finalWeight} kg added to your passbook.",
                 "Collection",
                 collection.Id,
                 ct);
