@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.IdentityModel.Tokens.Jwt;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
@@ -104,6 +107,63 @@ builder.Services
         });
 
 builder.Services.AddAuthorization(AuthorizationPolicies.Configure);
+
+var authenticatedPermitLimit =
+    builder.Configuration.GetValue("RateLimiting:AuthenticatedRequestsPerMinute", 120);
+var anonymousPermitLimit =
+    builder.Configuration.GetValue("RateLimiting:AnonymousRequestsPerMinute", 30);
+var concurrentPermitLimit =
+    builder.Configuration.GetValue("RateLimiting:MaxConcurrentRequests", 64);
+
+if (authenticatedPermitLimit <= 0 || anonymousPermitLimit <= 0 || concurrentPermitLimit <= 0)
+{
+    throw new InvalidOperationException("Rate limiting settings must be positive.");
+}
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+        PartitionedRateLimiter.Create<HttpContext, string>(_ =>
+            RateLimitPartition.GetConcurrencyLimiter("api", _ =>
+                new ConcurrencyLimiterOptions
+                {
+                    PermitLimit = concurrentPermitLimit,
+                    QueueLimit = 0
+                })),
+        PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        {
+            var userId = context.User.Identity?.IsAuthenticated == true
+                ? context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+                : null;
+            var hasUserId = !string.IsNullOrWhiteSpace(userId);
+            var partition = hasUserId
+                ? $"user:{userId}"
+                : $"ip:{context.Connection.RemoteIpAddress}";
+
+            return RateLimitPartition.GetSlidingWindowLimiter(partition, _ =>
+                new SlidingWindowRateLimiterOptions
+                {
+                    PermitLimit = hasUserId ? authenticatedPermitLimit : anonymousPermitLimit,
+                    Window = TimeSpan.FromMinutes(1),
+                    SegmentsPerWindow = 6,
+                    QueueLimit = 0
+                });
+        }));
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        var response = context.HttpContext.Response;
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            response.Headers.RetryAfter = Math.Max(1, Math.Ceiling(retryAfter.TotalSeconds))
+                .ToString(CultureInfo.InvariantCulture);
+        }
+
+        await response.WriteAsJsonAsync(
+            new { message = "Too many requests. Please try again later." },
+            cancellationToken);
+    };
+});
 
 builder.Services.AddScoped<
     IPasswordService,
@@ -239,6 +299,7 @@ app.UseSerilogRequestLogging();
 app.UseCors("TeaLedgerPolicy");
 app.UseMiddleware<ApiExceptionMiddleware>();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 app.Run();
