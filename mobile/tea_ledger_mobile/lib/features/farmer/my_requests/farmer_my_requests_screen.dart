@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/app_strings.dart';
@@ -307,7 +308,35 @@ class _FarmerMyRequestsScreenState extends ConsumerState<FarmerMyRequestsScreen>
               style: const TextStyle(color: dark, fontSize: 13),
             ),
           ],
+          _buildCollectionDetailButton(request),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCollectionDetailButton(TeaReadyRequest request) {
+    final collectionId = request.collectionId;
+    if (!request.isCollected || collectionId == null || collectionId.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () =>
+              context.push('/farmer/collection-detail/$collectionId'),
+          icon: const Icon(Icons.receipt_long_outlined, size: 18),
+          label: Text(tr('View collection details')),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: navy,
+            side: const BorderSide(color: navy),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
       ),
     );
   }
