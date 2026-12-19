@@ -31,4 +31,10 @@ class ApiEndpoints {
 
   // Farmer digital passbook.
   static const String farmerPassbook = '/api/farmers/me/passbook';
+
+  // Notifications.
+  static const String notifications = '/api/notifications';
+
+  static String markNotificationAsRead(String id) =>
+      '/api/notifications/$id/read';
 }

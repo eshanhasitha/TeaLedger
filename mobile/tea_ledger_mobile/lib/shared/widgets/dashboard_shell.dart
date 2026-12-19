@@ -13,18 +13,18 @@ class FarmerShellScaffold extends ConsumerWidget {
     super.key,
     required this.navigationShell,
     this.isTeaReady = false,
+    this.isNotifications = false,
   });
 
   final StatefulNavigationShell navigationShell;
 
   final bool isTeaReady;
+  final bool isNotifications;
 
   void _showNotifications(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Notification screen is not implemented yet.'),
-      ),
-    );
+    if (isNotifications) return;
+
+    context.push('/farmer/notifications');
   }
 
   @override
@@ -41,8 +41,12 @@ class FarmerShellScaffold extends ConsumerWidget {
 
         child: Column(
           children: [
-            if (isTeaReady)
-              _buildTeaReadyHeader(context, fullName)
+            if (isTeaReady || isNotifications)
+              _buildFarmerPageHeader(
+                context,
+                fullName,
+                isNotifications ? 'Notifications' : 'Tea Ready',
+              )
             else
               DashboardHeader(
                 roleLabel: 'Farmer Portal',
@@ -75,7 +79,11 @@ class FarmerShellScaffold extends ConsumerWidget {
     );
   }
 
-  Widget _buildTeaReadyHeader(BuildContext context, String fullName) {
+  Widget _buildFarmerPageHeader(
+    BuildContext context,
+    String fullName,
+    String title,
+  ) {
     const navy = Color(0xFF193458);
 
     final names = fullName
@@ -121,11 +129,10 @@ class FarmerShellScaffold extends ConsumerWidget {
             ),
           ),
 
-          const Expanded(
+          Expanded(
             child: Text(
-              'Tea Ready',
-
-              style: TextStyle(
+              title,
+              style: const TextStyle(
                 color: navy,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
