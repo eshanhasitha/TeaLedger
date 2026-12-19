@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'farmer_passbook_controller.dart';
 import 'farmer_passbook_model.dart';
+import 'package:go_router/go_router.dart';
 
 class FarmerPassbookScreen extends ConsumerStatefulWidget {
-  const FarmerPassbookScreen({super.key});
+  const FarmerPassbookScreen({super.key, this.initialMonth});
+
+  final String? initialMonth;
 
   @override
   ConsumerState<FarmerPassbookScreen> createState() =>
@@ -26,10 +29,35 @@ class _FarmerPassbookScreenState extends ConsumerState<FarmerPassbookScreen> {
   final _weightFormatter = NumberFormat('#,##0.##', 'en');
 
   @override
+  @override
   void initState() {
     super.initState();
 
-    _selectedMonth = currentSriLankaMonth();
+    _selectedMonth = _resolveInitialMonth();
+  }
+
+  DateTime _resolveInitialMonth() {
+    final currentMonth = currentSriLankaMonth();
+
+    final value = widget.initialMonth;
+
+    if (value == null) {
+      return currentMonth;
+    }
+
+    final validMonth = RegExp(r'^\d{4}-(0[1-9]|1[0-2])$');
+
+    if (!validMonth.hasMatch(value)) {
+      return currentMonth;
+    }
+
+    final parsed = DateTime.tryParse('$value-01T00:00:00Z');
+
+    if (parsed == null || parsed.isAfter(currentMonth)) {
+      return currentMonth;
+    }
+
+    return DateTime.utc(parsed.year, parsed.month);
   }
 
   bool get _canGoNext {
@@ -56,9 +84,16 @@ class _FarmerPassbookScreenState extends ConsumerState<FarmerPassbookScreen> {
     });
   }
 
+  void _openCollectionDetail(FarmerPassbookEntry entry) {
+    context.push(
+      '/farmer/collection-detail/'
+      '${entry.collectionId}',
+    );
+  }
+
   Future<void> _refresh() async {
     try {
-        await ref
+      await ref
           .refresh(farmerPassbookProvider(_selectedMonth).future)
           .then<void>((_) {});
     } catch (_) {
@@ -210,24 +245,42 @@ class _FarmerPassbookScreenState extends ConsumerState<FarmerPassbookScreen> {
   Widget _buildEntryRow(FarmerPassbookEntry entry) {
     final date = DateFormat('dd/MM', 'en').format(entry.sriLankaRecordedAt);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+    return Material(
+      color: Colors.transparent,
 
-      child: Row(
-        children: [
-          _tableCell(
-            date,
-            flex: 3,
-            alignment: TextAlign.left,
-            color: secondary,
+      child: InkWell(
+        onTap: () => _openCollectionDetail(entry),
+
+        borderRadius: BorderRadius.circular(6),
+
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+
+          child: Row(
+            children: [
+              _tableCell(
+                date,
+                flex: 3,
+                alignment: TextAlign.left,
+                color: secondary,
+              ),
+
+              _tableCell(_formatWeight(entry.grossWeight), flex: 3),
+
+              _tableCell(
+                _formatWeight(entry.totalReduction),
+                flex: 3,
+                color: red,
+              ),
+
+              _tableCell(
+                _formatWeight(entry.finalWeight),
+                flex: 3,
+                color: navy,
+              ),
+            ],
           ),
-
-          _tableCell(_formatWeight(entry.grossWeight), flex: 3),
-
-          _tableCell(_formatWeight(entry.totalReduction), flex: 3, color: red),
-
-          _tableCell(_formatWeight(entry.finalWeight), flex: 3, color: navy),
-        ],
+        ),
       ),
     );
   }

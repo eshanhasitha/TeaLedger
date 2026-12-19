@@ -49,6 +49,33 @@ class AppStrings {
     'My Requests': 'මගේ ඉල්ලීම්',
 
     'View my requests': 'මගේ ඉල්ලීම් බලන්න',
+    'View collection details': 'තේ එකතු කිරීමේ විස්තර බලන්න',
+    'Collection Detail': 'තේ එකතු කිරීමේ විස්තර',
+    'Verified': 'තහවුරු කරන ලදී',
+    'kg final weight': 'කි.ග්‍රෑ. අවසාන බර',
+    'Weight breakdown': 'බර පිළිබඳ විස්තර',
+    'Gross bag weight': 'මලු සහිත මුළු බර',
+    'Bag tare deduction': 'මලුවල බර අඩු කිරීම',
+    'Moisture deduction': 'තෙතමනය සඳහා අඩු කිරීම',
+    'Other reductions': 'වෙනත් අඩු කිරීම්',
+    'Net accepted weight': 'පිළිගත් ශුද්ධ බර',
+    'Value': 'වටිනාකම',
+    'Price applied': 'අදාළ මිල',
+    'Income (posted to passbook)': 'ආදායම (පාස්පොතට ඇතුළත් කර ඇත)',
+    'Collection income': 'තේ එකතු කිරීමේ ආදායම',
+    'View in passbook': 'පාස්පොතේ බලන්න',
+    'Collected by {collector}': '{collector} විසින් එකතු කරන ලදී',
+    'Collector information unavailable.': 'තේ එකතු කරන්නාගේ තොරතුරු නොමැත.',
+    'Loading collection details...': 'තේ එකතු කිරීමේ විස්තර ලබා ගනිමින්...',
+    'Unable to load collection details': 'තේ එකතු කිරීමේ විස්තර ලබා ගත නොහැක',
+    'Weight verification is pending. Final weight and income will appear after processing.':
+        'බර තහවුරු කිරීම තවම සිදු කර නොමැත. එය අවසන් වූ පසු අවසාන බර සහ ආදායම පෙන්වනු ලැබේ.',
+    'This collection has been cancelled.': 'මෙම තේ එකතු කිරීම අවලංගු කර ඇත.',
+    'The amount shown uses the price recorded for this collection.':
+        'පෙන්වා ඇති මුදල මෙම තේ එකතු කිරීම සඳහා සටහන් කළ මිල අනුව වේ.',
+    'Passbook posting has not been confirmed.':
+        'පාස්පොතට ඇතුළත් කිරීම තවම තහවුරු කර නොමැත.',
+    'Synced': 'සමමුහුර්ත කර ඇත',
 
     'View all requests': 'සියලු ඉල්ලීම් බලන්න',
 

@@ -37,4 +37,7 @@ class ApiEndpoints {
 
   static String markNotificationAsRead(String id) =>
       '/api/notifications/$id/read';
+  // Farmer collection details.
+
+  static String farmerCollectionDetail(String id) => '/api/collections/$id';
 }

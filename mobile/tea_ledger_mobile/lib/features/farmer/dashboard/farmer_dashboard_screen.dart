@@ -10,6 +10,15 @@ import 'farmer_dashboard_model.dart';
 class FarmerDashboardScreen extends ConsumerWidget {
   const FarmerDashboardScreen({super.key});
 
+  void _openCollectionDetail(
+    BuildContext context,
+    DashboardCollection? collection,
+  ) {
+    if (collection == null || collection.id.isEmpty) return;
+
+    context.push('/farmer/collection-detail/${collection.id}');
+  }
+
   static const navy = Color(0xFF193458);
   static const green = Color(0xFF19764C);
   static const background = Color(0xFFF5F7FA);
@@ -343,7 +352,10 @@ class FarmerDashboardScreen extends ConsumerWidget {
                 ? 'No collections yet'
                 : _date(data.lastCollection!.collectionDate),
 
-            onTap: () => context.go('/farmer/passbook'),
+            onTap:
+                data.lastCollection == null || data.lastCollection!.id.isEmpty
+                ? null
+                : () => _openCollectionDetail(context, data.lastCollection),
           ),
 
           _statCard(
@@ -399,7 +411,7 @@ class FarmerDashboardScreen extends ConsumerWidget {
     required String title,
     required String value,
     required String subtitle,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
   }) {
     return Material(
       color: Colors.white,
@@ -472,7 +484,9 @@ class FarmerDashboardScreen extends ConsumerWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
 
-        onTap: () => context.go('/farmer/passbook'),
+        onTap: entry == null || entry.id.isEmpty
+            ? null
+            : () => _openCollectionDetail(context, entry),
 
         child: Padding(
           padding: const EdgeInsets.all(16),

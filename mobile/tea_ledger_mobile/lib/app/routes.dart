@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -20,8 +21,9 @@ import '../features/farmer/passbook/farmer_passbook_screen.dart';
 import '../features/farmer/notifications/farmer_notifications_screen.dart';
 import '../features/farmer/my_requests/farmer_my_requests_screen.dart';
 import '../features/farmer/tea_ready/request_submitted_screen.dart';
-
 import '../features/farmer/tea_ready/request_submitted_args.dart';
+import '../features/farmer/collection_detail/collection_detail_screen.dart';
+
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
@@ -72,6 +74,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             isProfile: state.uri.path == '/farmer/profile',
 
             isMyRequests: state.uri.path == '/farmer/my-requests',
+
+            isCollectionDetail: state.uri.path.startsWith(
+              '/farmer/collection-detail/',
+            ),
           );
         },
         branches: [
@@ -125,6 +131,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
                     builder: (context, state) => const FarmerMyRequestsScreen(),
                   ),
+
+                  GoRoute(
+                    path: 'collection-detail/:collectionId',
+
+                    builder: (context, state) {
+                      final collectionId =
+                          state.pathParameters['collectionId']!;
+
+                      return CollectionDetailScreen(collectionId: collectionId);
+                    },
+                  ),
                 ],
               ),
             ],
@@ -134,7 +151,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/farmer/passbook',
-                builder: (context, state) => const FarmerPassbookScreen(),
+
+                builder: (context, state) {
+                  final month = state.uri.queryParameters['month'];
+
+                  return FarmerPassbookScreen(
+                    key: ValueKey(month),
+                    initialMonth: month,
+                  );
+                },
               ),
             ],
           ),
