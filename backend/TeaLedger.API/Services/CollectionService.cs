@@ -152,11 +152,45 @@ public class CollectionService : ICollectionService
         return collections.Select(ToDto).ToList();
     }
 
-    public async Task<CollectionDto?> GetFarmerCollectionAsync(Guid collectionId, Guid farmerUserId, CancellationToken ct)
+    public async Task<CollectionDto?> GetFarmerCollectionAsync(
+        Guid collectionId,
+        Guid farmerUserId,
+        CancellationToken ct)
     {
-        var collection = await _db.Collections.AsNoTracking().Include(x => x.Farmer).ThenInclude(x => x.User)
-            .SingleOrDefaultAsync(x => x.Id == collectionId && x.Farmer.UserId == farmerUserId, ct);
-        return collection is null ? null : Map(collection, collection.Farmer);
+        var collection = await _db.Collections
+            .AsNoTracking()
+            .Include(x => x.Farmer)
+                .ThenInclude(x => x.User)
+            .Include(x => x.WeightVerification)
+            .Include(x => x.PassbookEntry)
+            .SingleOrDefaultAsync(
+                x => x.Id == collectionId &&
+                    x.Farmer.UserId == farmerUserId,
+                ct);
+
+        if (collection is null)
+        {
+            return null;
+        }
+
+        var result = Map(collection, collection.Farmer);
+
+        result.HasWeightVerification =
+            collection.WeightVerification is not null;
+
+        result.IsPostedToPassbook =
+            collection.PassbookEntry is not null;
+
+        if (collection.CollectorId.HasValue)
+        {
+            result.CollectorName = await _db.Collectors
+                .AsNoTracking()
+                .Where(x => x.Id == collection.CollectorId.Value)
+                .Select(x => x.User.FullName)
+                .SingleOrDefaultAsync(ct);
+        }
+
+        return result;
     }
 
     public async Task<IReadOnlyList<CollectionDto>> AdminListAsync(DateTime? from, DateTime? to, Guid? farmerId, CancellationToken ct)
