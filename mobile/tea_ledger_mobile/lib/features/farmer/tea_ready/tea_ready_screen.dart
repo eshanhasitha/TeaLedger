@@ -7,6 +7,7 @@ import '../../../core/localization/app_strings.dart';
 import '../dashboard/farmer_dashboard_controller.dart';
 import 'tea_ready_controller.dart';
 import 'tea_ready_model.dart';
+import 'request_submitted_args.dart';
 
 class TeaReadyScreen extends ConsumerStatefulWidget {
   const TeaReadyScreen({super.key});
@@ -60,73 +61,93 @@ class _TeaReadyScreenState extends ConsumerState<TeaReadyScreen> {
     context.push('/farmer/my-requests');
   }
 
-  Future<void> _submitRequest() async {
-    if (_isSubmitting) return;
+  
+Future<void> _submitRequest() async {
+  if (_isSubmitting) return;
 
-    FocusScope.of(context).unfocus();
+  FocusScope.of(context).unfocus();
 
-    if (!_formKey.currentState!.validate()) {
+  if (!_formKey.currentState!.validate()) {
+    return;
+  }
+
+  final requests = ref
+      .read(teaReadyRequestsProvider)
+      .asData
+      ?.value;
+
+  final dashboard = ref
+      .read(farmerDashboardProvider)
+      .asData
+      ?.value;
+
+  if (requests == null ||
+      dashboard == null ||
+      !dashboard.isActive ||
+      dashboard.collectorName == null ||
+      hasActiveTeaReadyRequest(requests)) {
+    return;
+  }
+
+  final bags = int.parse(
+    _bagsController.text.trim(),
+  );
+
+  final repository = ref.read(
+    teaReadyRepositoryProvider,
+  );
+
+  setState(() {
+    _isSubmitting = true;
+    _submissionError = null;
+  });
+
+  try {
+    final submittedRequest =
+        await repository.createRequest(
+      estimatedQuantityKg: _quantity.toDouble(),
+      numberOfBags: bags,
+    );
+
+    if (!mounted) return;
+
+    ref.invalidate(teaReadyRequestsProvider);
+
+    // Do not unexpectedly navigate if the Farmer
+    // has already left the Tea Ready screen.
+    if (GoRouterState.of(context).uri.path !=
+        '/farmer/tea-ready') {
       return;
     }
 
-    final requests = ref.read(teaReadyRequestsProvider).asData?.value;
+    context.go(
+      '/farmer/request-submitted',
 
-    final dashboard = ref.read(farmerDashboardProvider).asData?.value;
-
-    if (requests == null ||
-        dashboard == null ||
-        !dashboard.isActive ||
-        dashboard.collectorName == null ||
-        hasActiveTeaReadyRequest(requests)) {
-      return;
-    }
-
-    final bags = int.parse(_bagsController.text.trim());
-
-    final repository = ref.read(teaReadyRepositoryProvider);
+      extra: RequestSubmittedArgs(
+        request: submittedRequest,
+        collectorName: dashboard.collectorName,
+      ),
+    );
+  } catch (error) {
+    if (!mounted) return;
 
     setState(() {
-      _isSubmitting = true;
-      _submissionError = null;
+      _submissionError =
+          repository.getErrorMessage(error);
     });
 
-    try {
-      await repository.createRequest(
-        estimatedQuantityKg: _quantity.toDouble(),
-        numberOfBags: bags,
-      );
-
-      if (!mounted) return;
-
-      ref.invalidate(teaReadyRequestsProvider);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppStrings.of(context, 'Tea-ready request submitted successfully.'),
-          ),
-        ),
-      );
-
-      _openMyRequests();
-    } catch (error) {
-      if (!mounted) return;
-
+    // The request may have been saved even if
+    // the network response was interrupted.
+    ref.invalidate(teaReadyRequestsProvider);
+  } finally {
+    if (mounted) {
       setState(() {
-        _submissionError = repository.getErrorMessage(error);
+        _isSubmitting = false;
       });
-
-      // A request may have been saved even if
-      // the response was interrupted.
-      ref.invalidate(teaReadyRequestsProvider);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isSubmitting = false;
-        });
-      }
     }
   }
+}
+
 
   Future<void> _refresh() async {
     try {

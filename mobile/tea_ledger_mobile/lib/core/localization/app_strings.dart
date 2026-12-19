@@ -113,6 +113,27 @@ class AppStrings {
 
     'Tea-ready request submitted successfully.':
         'තේ එකතු කිරීමේ ඉල්ලීම සාර්ථකව යොමු කරන ලදී.',
+    'Request sent': 'ඉල්ලීම යොමු කරන ලදී',
+
+    'Request ID': 'ඉල්ලීම් අංකය',
+
+    'Bags': 'මලු',
+
+    'Status': 'තත්ත්වය',
+
+    'Back to home': 'මුල් පිටුවට යන්න',
+
+    '{collector} has been notified about your request.':
+        'ඔබගේ ඉල්ලීම පිළිබඳව {collector} වෙත දැනුම් දී ඇත.',
+
+    'Your collector has been notified about your request.':
+        'ඔබගේ ඉල්ලීම පිළිබඳව තේ එකතු කරන්නාට දැනුම් දී ඇත.',
+
+    'You can track acceptance and collection updates in My Requests.':
+        'ඉල්ලීම පිළිගැනීම සහ තේ එකතු කිරීම පිළිබඳ තොරතුරු මගේ ඉල්ලීම් තුළින් බැලිය හැක.',
+
+    'You will get a notification when your collector accepts or collects.':
+        'තේ එකතු කරන්නා ඔබගේ ඉල්ලීම පිළිගත් විට හෝ තේ එකතු කළ විට ඔබට දැනුම්දීමක් ලැබෙනු ඇත.',
   };
 
   static String of(BuildContext context, String text) {
