@@ -31,6 +31,13 @@ public class CollectionRequest
 
     public string? CollectorNote { get; set; }
 
+    // Historical acceptance information.
+    public Guid? AcceptedByCollectorId { get; set; }
+
+    public string? AcceptedByCollectorName { get; set; }
+
+    public DateTime? AcceptedAt { get; set; }
+
     public Farmer Farmer { get; set; } = null!;
 
     public Collection? Collection { get; set; }

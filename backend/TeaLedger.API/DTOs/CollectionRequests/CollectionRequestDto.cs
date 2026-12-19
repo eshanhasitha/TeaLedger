@@ -26,4 +26,16 @@ public sealed class CollectionRequestDto
     public DateTime? RespondedAt { get; set; }
 
     public string? CollectorNote { get; set; }
+
+    public Guid? AcceptedByCollectorId { get; set; }
+
+    public string? AcceptedByCollectorName { get; set; }
+
+    public DateTime? AcceptedAt { get; set; }
+
+    public DateTime? CollectedAt { get; set; }
+
+    public decimal? FinalWeightKg { get; set; }
+
+    public Guid? CollectionId { get; set; }
 }

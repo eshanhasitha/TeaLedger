@@ -119,6 +119,7 @@ public class CollectionRequestService
         return Map(request, farmer);
     }
 
+    
     public async Task<IReadOnlyList<CollectionRequestDto>>
         GetFarmerRequestsAsync(
             Guid farmerUserId,
@@ -126,25 +127,70 @@ public class CollectionRequestService
     {
         return await _db.CollectionRequests
             .AsNoTracking()
-            .Include(x => x.Farmer)
-                .ThenInclude(x => x.User)
             .Where(x => x.Farmer.UserId == farmerUserId)
             .OrderByDescending(x => x.RequestedAt)
+            .ThenByDescending(x => x.Id)
             .Select(x => new CollectionRequestDto
             {
                 Id = x.Id,
+
                 FarmerId = x.FarmerId,
+
                 FarmerName = x.Farmer.User.FullName,
+
                 FarmerCode = x.Farmer.FarmerCode,
-                EstimatedQuantityKg = x.EstimatedQuantityKg,
+
+                EstimatedQuantityKg =
+                    x.EstimatedQuantityKg,
+
                 NumberOfBags = x.NumberOfBags,
+
                 Status = x.Status,
+
                 RequestedAt = x.RequestedAt,
+
                 RespondedAt = x.RespondedAt,
-                CollectorNote = x.CollectorNote
+
+                CollectorNote = x.CollectorNote,
+
+                AcceptedByCollectorId =
+                    x.AcceptedByCollectorId,
+
+                AcceptedByCollectorName =
+                    x.AcceptedByCollectorName,
+
+                AcceptedAt = x.AcceptedAt ??
+                    (x.Status == CollectionRequestStatus.Accepted
+                        ? x.RespondedAt
+                        : null),
+
+                CollectionId =
+                    x.Collection != null &&
+                    x.Status == CollectionRequestStatus.Collected &&
+                    (x.Collection.Status == CollectionStatus.Collected ||
+                    x.Collection.Status == CollectionStatus.Synced)
+                        ? x.Collection.Id
+                        : (Guid?)null,
+
+                CollectedAt =
+                    x.Collection != null &&
+                    x.Status == CollectionRequestStatus.Collected &&
+                    (x.Collection.Status == CollectionStatus.Collected ||
+                    x.Collection.Status == CollectionStatus.Synced)
+                        ? x.Collection.CollectedAt
+                        : (DateTime?)null,
+
+                FinalWeightKg =
+                    x.Collection != null &&
+                    x.Status == CollectionRequestStatus.Collected &&
+                    (x.Collection.Status == CollectionStatus.Collected ||
+                    x.Collection.Status == CollectionStatus.Synced)
+                        ? x.Collection.FinalWeight
+                        : (decimal?)null
             })
             .ToListAsync(ct);
     }
+
 
     public async Task<IReadOnlyList<CollectionRequestDto>>
         GetCollectorRequestsAsync(
@@ -187,6 +233,7 @@ public class CollectionRequestService
             .ToListAsync(ct);
     }
 
+    
     public async Task<CollectionRequestDto?> DecideAsync(
         Guid collectorUserId,
         Guid requestId,
@@ -194,51 +241,89 @@ public class CollectionRequestService
         CancellationToken ct)
     {
         var collector = await _db.Collectors
+            .Include(x => x.User)
             .SingleOrDefaultAsync(
-                x => x.UserId == collectorUserId, ct);
+                x => x.UserId == collectorUserId,
+                ct);
 
-        if (collector == null)
+        if (collector == null ||
+            !collector.User.IsActive)
+        {
             throw new UnauthorizedAccessException(
-                "Collector profile not found.");
+                "Active collector profile not found.");
+        }
 
         var request = await _db.CollectionRequests
             .Include(x => x.Farmer)
                 .ThenInclude(x => x.User)
             .SingleOrDefaultAsync(
                 x => x.Id == requestId &&
-                     x.Farmer.CollectorId == collector.Id, ct);
+                    x.Farmer.CollectorId == collector.Id,
+                ct);
 
         if (request == null)
             return null;
 
         if (request.Status != CollectionRequestStatus.Pending)
+        {
             throw new InvalidOperationException(
                 "Only pending requests can be decided.");
+        }
 
-        request.Status = input.Decision.Trim().ToLowerInvariant() switch
-        {
-            "accept" => CollectionRequestStatus.Accepted,
-            "reject" => CollectionRequestStatus.Rejected,
-            "not-collected" => CollectionRequestStatus.NotCollected,
-            _ => throw new ArgumentException(
-                "Decision must be accept, reject, or not-collected.")
-        };
+        var newStatus =
+            input.Decision.Trim().ToLowerInvariant() switch
+            {
+                "accept" =>
+                    CollectionRequestStatus.Accepted,
+
+                "reject" =>
+                    CollectionRequestStatus.Rejected,
+
+                "not-collected" =>
+                    CollectionRequestStatus.NotCollected,
+
+                _ => throw new ArgumentException(
+                    "Decision must be accept, reject, " +
+                    "or not-collected.")
+            };
+
+        var now = DateTime.UtcNow;
+
+        request.Status = newStatus;
 
         request.CollectorNote = input.Note?.Trim();
-        request.RespondedAt = DateTime.UtcNow;
+
+        request.RespondedAt = now;
+
+        if (newStatus == CollectionRequestStatus.Accepted)
+        {
+            request.AcceptedByCollectorId = collector.Id;
+
+            request.AcceptedByCollectorName =
+                collector.User.FullName;
+
+            request.AcceptedAt = now;
+        }
 
         await _db.SaveChangesAsync(ct);
 
         await _notifications.NotifyAsync(
             request.Farmer.UserId,
+
             "Tea collection request updated",
-            $"Your request was {request.Status.ToString().ToLowerInvariant()}.",
+
+            $"Your request was " +
+            $"{request.Status.ToString().ToLowerInvariant()}.",
+
             "CollectionRequest",
+
             request.Id,
+
             ct);
 
         return Map(request, request.Farmer);
     }
+
 
     public async Task<IReadOnlyList<CollectionRequestDto>>
         GetAllForAdminAsync(
@@ -273,10 +358,19 @@ public class CollectionRequestService
     }
 
     
+    
     private static CollectionRequestDto Map(
         CollectionRequest request,
         Farmer farmer)
     {
+        var collection = request.Collection;
+
+        var isCompleted =
+            request.Status == CollectionRequestStatus.Collected &&
+            collection != null &&
+            (collection.Status == CollectionStatus.Collected ||
+            collection.Status == CollectionStatus.Synced);
+
         return new CollectionRequestDto
         {
             Id = request.Id,
@@ -298,7 +392,25 @@ public class CollectionRequestService
 
             RespondedAt = request.RespondedAt,
 
-            CollectorNote = request.CollectorNote
+            CollectorNote = request.CollectorNote,
+
+            AcceptedByCollectorId =
+                request.AcceptedByCollectorId,
+
+            AcceptedByCollectorName =
+                request.AcceptedByCollectorName,
+
+            AcceptedAt = request.AcceptedAt,
+
+            CollectionId =
+                isCompleted ? collection!.Id : null,
+
+            CollectedAt =
+                isCompleted ? collection!.CollectedAt : null,
+
+            FinalWeightKg =
+                isCompleted ? collection!.FinalWeight : null
         };
     }
+
 }
