@@ -140,6 +140,15 @@ namespace TeaLedger.API.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("AcceptedByCollectorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AcceptedByCollectorName")
+                        .HasColumnType("text");
+
                     b.Property<string>("CollectorNote")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
