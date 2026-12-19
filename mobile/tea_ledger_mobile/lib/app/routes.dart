@@ -19,6 +19,9 @@ import '../features/collector/farmers/farmer_details_screen.dart';
 import '../features/farmer/passbook/farmer_passbook_screen.dart';
 import '../features/farmer/notifications/farmer_notifications_screen.dart';
 import '../features/farmer/my_requests/farmer_my_requests_screen.dart';
+import '../features/farmer/tea_ready/request_submitted_screen.dart';
+
+import '../features/farmer/tea_ready/request_submitted_args.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
@@ -60,7 +63,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return FarmerShellScaffold(
             navigationShell: navigationShell,
 
-            isTeaReady: state.uri.path == '/farmer/tea-ready',
+            isTeaReady:
+                state.uri.path == '/farmer/tea-ready' ||
+                state.uri.path == '/farmer/request-submitted',
 
             isNotifications: state.uri.path == '/farmer/notifications',
 
@@ -82,6 +87,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     path: 'tea-ready',
 
                     builder: (context, state) => const TeaReadyScreen(),
+                  ),
+
+                  GoRoute(
+                    path: 'request-submitted',
+
+                    redirect: (context, state) {
+                      if (state.extra is! RequestSubmittedArgs) {
+                        return '/farmer/my-requests';
+                      }
+
+                      return null;
+                    },
+
+                    builder: (context, state) {
+                      final args = state.extra as RequestSubmittedArgs;
+
+                      return RequestSubmittedScreen(args: args);
+                    },
                   ),
 
                   GoRoute(
