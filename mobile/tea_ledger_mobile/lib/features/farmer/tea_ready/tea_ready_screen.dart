@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../dashboard/farmer_dashboard_controller.dart';
 import 'tea_ready_controller.dart';
 import 'tea_ready_model.dart';
@@ -54,6 +56,10 @@ class _TeaReadyScreenState extends ConsumerState<TeaReadyScreen> {
     });
   }
 
+  void _openMyRequests() {
+    context.push('/farmer/my-requests');
+  }
+
   Future<void> _submitRequest() async {
     if (_isSubmitting) return;
 
@@ -95,10 +101,14 @@ class _TeaReadyScreenState extends ConsumerState<TeaReadyScreen> {
       ref.invalidate(teaReadyRequestsProvider);
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tea-ready request submitted successfully.'),
+        SnackBar(
+          content: Text(
+            AppStrings.of(context, 'Tea-ready request submitted successfully.'),
+          ),
         ),
       );
+
+      _openMyRequests();
     } catch (error) {
       if (!mounted) return;
 
@@ -219,6 +229,9 @@ class _TeaReadyScreenState extends ConsumerState<TeaReadyScreen> {
               else
                 _buildTodayCard(todayRequest, hasActiveRequest),
 
+              const SizedBox(height: 12),
+              _buildMyRequestsButton(),
+
               if (dashboard.hasError) ...[
                 const SizedBox(height: 12),
 
@@ -291,7 +304,9 @@ class _TeaReadyScreenState extends ConsumerState<TeaReadyScreen> {
                     ),
                     validator: (value) {
                       final quantity = int.tryParse(value?.trim() ?? '');
-                      if (quantity == null || quantity < 1 || quantity > 10000) {
+                      if (quantity == null ||
+                          quantity < 1 ||
+                          quantity > 10000) {
                         return 'Enter 1–10,000 kg';
                       }
                       return null;
@@ -376,9 +391,7 @@ class _TeaReadyScreenState extends ConsumerState<TeaReadyScreen> {
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
 
-        onTap: enabled
-            ? () => _setQuantity(quantity)
-            : null,
+        onTap: enabled ? () => _setQuantity(quantity) : null,
 
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
@@ -546,6 +559,29 @@ class _TeaReadyScreenState extends ConsumerState<TeaReadyScreen> {
 
           disabledBackgroundColor: const Color(0xFF98A6B8),
 
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMyRequestsButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: OutlinedButton.icon(
+        onPressed: _openMyRequests,
+        icon: const Icon(Icons.assignment_outlined, size: 20),
+        label: Text(
+          AppStrings.of(context, 'View my requests'),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: navy,
+          backgroundColor: Colors.white,
+          side: const BorderSide(color: border),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
