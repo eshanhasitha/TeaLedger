@@ -75,6 +75,10 @@ class UserProfile {
     this.farmerCode,
     this.collectorId,
     this.collectorCode,
+    this.address,
+    this.teaLandSize,
+    this.assignedCollectorName,
+    this.farmerIsActive,
   });
 
   final String userId;
@@ -82,22 +86,62 @@ class UserProfile {
   final String phoneNumber;
   final String role;
   final bool isActive;
+
   final String? farmerId;
   final String? farmerCode;
   final String? collectorId;
   final String? collectorCode;
 
+  final String? address;
+  final double? teaLandSize;
+  final String? assignedCollectorName;
+  final bool? farmerIsActive;
+
+  bool get isFarmerActive => isActive && (farmerIsActive ?? true);
+
+  String get initials {
+    final names = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((name) => name.isNotEmpty)
+        .toList();
+
+    if (names.isEmpty) return 'TL';
+
+    if (names.length == 1) {
+      return names.first[0].toUpperCase();
+    }
+
+    return '${names.first[0]}${names.last[0]}'.toUpperCase();
+  }
+
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     return UserProfile(
       userId: json['userId'].toString(),
+
       fullName: json['fullName'] as String,
+
       phoneNumber: json['phoneNumber'] as String,
+
       role: json['role'] as String,
+
       isActive: json['isActive'] as bool,
+
       farmerId: json['farmerId']?.toString(),
+
       farmerCode: json['farmerCode'] as String?,
+
       collectorId: json['collectorId']?.toString(),
+
       collectorCode: json['collectorCode'] as String?,
+
+      address: json['address'] as String?,
+
+      teaLandSize: (json['teaLandSize'] as num?)?.toDouble(),
+
+      assignedCollectorName: json['assignedCollectorName'] as String?,
+
+      farmerIsActive: json['farmerIsActive'] as bool?,
     );
   }
 }
