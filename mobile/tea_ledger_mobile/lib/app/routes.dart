@@ -17,6 +17,7 @@ import '../features/collector/collection_requests/collection_request_screen.dart
 import '../features/collector/farmers/farmer_list_screen.dart';
 import '../features/collector/farmers/farmer_details_screen.dart';
 import '../features/farmer/passbook/farmer_passbook_screen.dart';
+import '../features/farmer/notifications/farmer_notifications_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
@@ -58,6 +59,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return FarmerShellScaffold(
             navigationShell: navigationShell,
             isTeaReady: state.uri.path == '/farmer/tea-ready',
+            isNotifications: state.uri.path == '/farmer/notifications',
           );
         },
         branches: [
@@ -74,6 +76,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
                     builder: (context, state) => const TeaReadyScreen(),
                   ),
+
+                  GoRoute(
+                    path: 'notifications',
+
+                    builder: (context, state) =>
+                        const FarmerNotificationsScreen(),
+                  ),
                 ],
               ),
             ],
@@ -82,8 +91,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/farmer/passbook',
-                builder: (context, state) =>
-                    const FarmerPassbookScreen(),
+                builder: (context, state) => const FarmerPassbookScreen(),
               ),
             ],
           ),
