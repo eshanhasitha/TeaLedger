@@ -60,6 +60,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             navigationShell: navigationShell,
             isTeaReady: state.uri.path == '/farmer/tea-ready',
             isNotifications: state.uri.path == '/farmer/notifications',
+            isProfile: state.uri.path == '/farmer/profile',
           );
         },
         branches: [
@@ -82,6 +83,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
                     builder: (context, state) =>
                         const FarmerNotificationsScreen(),
+                  ),
+
+                  GoRoute(
+                    path: 'profile',
+
+                    builder: (context, state) => const FarmerProfileScreen(),
                   ),
                 ],
               ),
@@ -123,11 +130,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
-      ),
-
-      GoRoute(
-        path: '/farmer/profile',
-        builder: (context, state) => const FarmerProfileScreen(),
       ),
 
       StatefulShellRoute.indexedStack(

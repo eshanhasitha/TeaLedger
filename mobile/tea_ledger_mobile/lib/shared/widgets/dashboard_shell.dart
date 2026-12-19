@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_providers.dart';
+import '../../core/localization/app_strings.dart';
 import '../../features/collector/dashboard/collector_dashboard_screen.dart';
 import '../../features/farmer/dashboard/farmer_dashboard_screen.dart';
 import 'dashboard_bottom_nav.dart';
@@ -14,12 +15,14 @@ class FarmerShellScaffold extends ConsumerWidget {
     required this.navigationShell,
     this.isTeaReady = false,
     this.isNotifications = false,
+    this.isProfile = false,
   });
 
   final StatefulNavigationShell navigationShell;
 
   final bool isTeaReady;
   final bool isNotifications;
+  final bool isProfile;
 
   void _showNotifications(BuildContext context) {
     if (isNotifications) return;
@@ -27,11 +30,20 @@ class FarmerShellScaffold extends ConsumerWidget {
     context.push('/farmer/notifications');
   }
 
+  void _showProfile(BuildContext context) {
+    if (isProfile) return;
+
+    context.push('/farmer/profile');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
 
     final fullName = auth.user?.fullName ?? 'Farmer';
+
+    // A profile pushed from another tab keeps that tab's back stack.
+    final selectedIndex = isProfile ? 0 : navigationShell.currentIndex;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
@@ -41,11 +53,18 @@ class FarmerShellScaffold extends ConsumerWidget {
 
         child: Column(
           children: [
-            if (isTeaReady || isNotifications)
+            if (isTeaReady || isNotifications || isProfile)
               _buildFarmerPageHeader(
                 context,
                 fullName,
-                isNotifications ? 'Notifications' : 'Tea Ready',
+                AppStrings.of(
+                  context,
+                  isProfile
+                      ? 'Profile'
+                      : isNotifications
+                      ? 'Notifications'
+                      : 'Tea Ready',
+                ),
               )
             else
               DashboardHeader(
@@ -55,7 +74,7 @@ class FarmerShellScaffold extends ConsumerWidget {
 
                 onNotifications: () => _showNotifications(context),
 
-                onProfile: () => context.push('/farmer/profile'),
+                onProfile: () => _showProfile(context),
               ),
 
             Expanded(child: navigationShell),
@@ -66,13 +85,21 @@ class FarmerShellScaffold extends ConsumerWidget {
       bottomNavigationBar: DashboardBottomNav(
         items: FarmerDashboardScreen.navItems,
 
-        selectedIndex: navigationShell.currentIndex,
+        selectedIndex: selectedIndex,
 
-        onTap: (index) {
+        onTap: (index) async {
+          if (selectedIndex != navigationShell.currentIndex) {
+            // Let the shell save the origin tab without Profile before leaving.
+            context.pop();
+            if (index == navigationShell.currentIndex) return;
+
+            await WidgetsBinding.instance.endOfFrame;
+            if (!context.mounted) return;
+          }
+
           navigationShell.goBranch(
             index,
-
-            initialLocation: index == navigationShell.currentIndex,
+            initialLocation: index == selectedIndex,
           );
         },
       ),
@@ -112,7 +139,7 @@ class FarmerShellScaffold extends ConsumerWidget {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Back',
+            tooltip: AppStrings.of(context, 'Back'),
 
             onPressed: () {
               if (context.canPop()) {
@@ -141,7 +168,7 @@ class FarmerShellScaffold extends ConsumerWidget {
           ),
 
           IconButton(
-            tooltip: 'Notifications',
+            tooltip: AppStrings.of(context, 'Notifications'),
 
             onPressed: () => _showNotifications(context),
 
@@ -155,7 +182,7 @@ class FarmerShellScaffold extends ConsumerWidget {
           InkWell(
             borderRadius: BorderRadius.circular(30),
 
-            onTap: () => context.push('/farmer/profile'),
+            onTap: () => _showProfile(context),
 
             child: CircleAvatar(
               radius: 16,

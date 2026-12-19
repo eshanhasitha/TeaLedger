@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/localization/app_strings.dart';
+
 class DashboardNavItem {
   const DashboardNavItem({
     required this.label,
@@ -85,7 +87,7 @@ class DashboardBottomNav extends StatelessWidget {
                           const SizedBox(height: 4),
 
                           Text(
-                            item.label,
+                            AppStrings.of(context, item.label),
                             maxLines: 1,
 
                             overflow: TextOverflow.ellipsis,
