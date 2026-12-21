@@ -23,7 +23,8 @@ import '../features/farmer/my_requests/farmer_my_requests_screen.dart';
 import '../features/farmer/tea_ready/request_submitted_screen.dart';
 import '../features/farmer/tea_ready/request_submitted_args.dart';
 import '../features/farmer/collection_detail/collection_detail_screen.dart';
-
+import '../features/farmer/tea_price/farmer_tea_price_screen.dart';
+import '../features/farmer/finance/farmer_finance_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
@@ -78,6 +79,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             isCollectionDetail: state.uri.path.startsWith(
               '/farmer/collection-detail/',
             ),
+
+            isTeaPrice: state.uri.path == '/farmer/tea-price',
           );
         },
         branches: [
@@ -142,6 +145,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       return CollectionDetailScreen(collectionId: collectionId);
                     },
                   ),
+                  GoRoute(
+                    path: 'tea-price',
+
+                    builder: (context, state) => const FarmerTeaPriceScreen(),
+                  ),
                 ],
               ),
             ],
@@ -176,8 +184,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/farmer/finance',
-                builder: (context, state) =>
-                    const DashboardSectionPlaceholder(title: 'Finance'),
+
+                builder: (context, state) => const FarmerFinanceScreen(),
               ),
             ],
           ),

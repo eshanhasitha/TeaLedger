@@ -46,6 +46,54 @@ class AppStrings {
     'Tea Ready': 'තේ සූදානම්',
     'Back': 'ආපසු',
 
+    'Loan': 'ණය',
+    'Loan amount': 'ණය මුදල',
+    'Repaid': 'ආපසු ගෙවූ මුදල',
+    'Outstanding balance': 'ඉතිරි ණය මුදල',
+    'INSTALLMENTS': 'වාරික',
+    '{count} installments': 'වාරික {count}',
+    'Closed': 'අවසන් කළ',
+    'Cancelled': 'අවලංගු කළ',
+    'Deductions': 'අඩු කිරීම්',
+    'Fertilizer': 'පොහොර',
+    'Dolomite': 'ඩොලමයිට්',
+    'Tea bags': 'තේ මලු',
+    'Transport': 'ප්‍රවාහන',
+    'Other': 'වෙනත්',
+    'Total deductions': 'මුළු අඩු කිරීම්',
+    'No loans recorded': 'ණය වාර්තා නොමැත',
+    'No repayments recorded.': 'ණය ආපසු ගෙවීම් වාර්තා නොමැත.',
+    'Your loan information will appear here.':
+        'ඔබගේ ණය තොරතුරු මෙහි පෙන්වනු ඇත.',
+    'No deductions for this month.': 'මෙම මාසය සඳහා අඩු කිරීම් නොමැත.',
+    'Loading finance information...': 'මූල්‍ය තොරතුරු ලබා ගනිමින්...',
+    'Unable to load finance information': 'මූල්‍ය තොරතුරු ලබා ගත නොහැක',
+    'Unable to load finance information.': 'මූල්‍ය තොරතුරු ලබා ගත නොහැක.',
+    'Invalid finance information.': 'වලංගු නොවන මූල්‍ය තොරතුරු.',
+    'Invalid finance request.': 'වලංගු නොවන මූල්‍ය ඉල්ලීමකි.',
+    'You cannot access finance records.':
+        'ඔබට මූල්‍ය වාර්තා වෙත ප්‍රවේශ විය නොහැක.',
+
+    'Tea Price': 'තේ මිල',
+    'CURRENT PRICE': 'වත්මන් මිල',
+    'per kg': 'කිලෝග්‍රෑමයකට',
+    'Effective from {date}': '{date} සිට බලපැවැත්වේ',
+    'Price history': 'මිල ඉතිහාසය',
+    'Current': 'වත්මන්',
+    'Scheduled': 'නියමිත',
+    'Price not set': 'මිල නියම කර නොමැත',
+    'No applicable tea price has been configured.':
+        'අදාළ තේ මිල තවම නියම කර නොමැත.',
+    'No tea price history available.': 'තේ මිල ඉතිහාසය නොමැත.',
+    'The price applied to monthly tea earnings is the one effective for that month.':
+        'මාසික තේ ආදායමට අදාළ වන්නේ එම මාසය සඳහා බලපැවැත්වෙන තේ මිලයි.',
+    'Loading tea prices...': 'තේ මිල තොරතුරු ලබා ගනිමින්...',
+    'Unable to load tea prices': 'තේ මිල තොරතුරු ලබා ගත නොහැක',
+    'Unable to load tea prices.': 'තේ මිල තොරතුරු ලබා ගත නොහැක.',
+    'Invalid tea price information.': 'වලංගු නොවන තේ මිල තොරතුරු.',
+    'You cannot access tea prices.':
+        'ඔබට තේ මිල තොරතුරු වෙත ප්‍රවේශ විය නොහැක.',
+
     'My Requests': 'මගේ ඉල්ලීම්',
 
     'View my requests': 'මගේ ඉල්ලීම් බලන්න',
@@ -88,8 +136,6 @@ class AppStrings {
     'Collected': 'එකතු කර ඇත',
 
     'Rejected': 'ප්‍රතික්ෂේප කර ඇත',
-
-    'Cancelled': 'අවලංගු කර ඇත',
 
     'Not Collected': 'එකතු කර නැත',
 

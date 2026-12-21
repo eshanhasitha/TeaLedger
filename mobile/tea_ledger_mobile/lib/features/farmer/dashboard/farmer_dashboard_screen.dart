@@ -378,6 +378,10 @@ class FarmerDashboardScreen extends ConsumerWidget {
                 : '${_money(data.teaPricePerKg)} / kg',
 
             onTap: () => context.go('/farmer/earnings'),
+
+            onSubtitleTap: () {
+              context.push('/farmer/tea-price');
+            },
           ),
 
           _statCard(
@@ -412,6 +416,7 @@ class FarmerDashboardScreen extends ConsumerWidget {
     required String value,
     required String subtitle,
     required VoidCallback? onTap,
+    VoidCallback? onSubtitleTap,
   }) {
     return Material(
       color: Colors.white,
@@ -454,13 +459,49 @@ class FarmerDashboardScreen extends ConsumerWidget {
 
               const SizedBox(height: 4),
 
-              Text(
-                subtitle,
+              InkWell(
+                onTap: onSubtitleTap,
 
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: secondary,
-                  letterSpacing: 0.4,
+                borderRadius: BorderRadius.circular(4),
+
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 4,
+                  ),
+
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+
+                    children: [
+                      Flexible(
+                        child: Text(
+                          subtitle,
+
+                          style: TextStyle(
+                            color: onSubtitleTap == null
+                                ? secondary
+                                : navy,
+
+                            fontSize: 11,
+
+                            decoration: onSubtitleTap == null
+                                ? TextDecoration.none
+                                : TextDecoration.underline,
+                          ),
+                        ),
+                      ),
+
+                      if (onSubtitleTap != null) ...[
+                        const SizedBox(width: 4),
+
+                        const Icon(
+                          Icons.chevron_right,
+                          color: navy,
+                          size: 14,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ],

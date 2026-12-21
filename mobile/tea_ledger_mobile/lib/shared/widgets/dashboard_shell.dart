@@ -18,6 +18,7 @@ class FarmerShellScaffold extends ConsumerWidget {
     this.isProfile = false,
     this.isMyRequests = false,
     this.isCollectionDetail = false,
+    this.isTeaPrice = false,
   });
 
   final StatefulNavigationShell navigationShell;
@@ -27,6 +28,7 @@ class FarmerShellScaffold extends ConsumerWidget {
   final bool isProfile;
   final bool isMyRequests;
   final bool isCollectionDetail;
+  final bool isTeaPrice;
 
   void _showNotifications(BuildContext context) {
     if (isNotifications) return;
@@ -47,7 +49,8 @@ class FarmerShellScaffold extends ConsumerWidget {
     final fullName = auth.user?.fullName ?? 'Farmer';
 
     // A profile pushed from another tab keeps that tab's back stack.
-    final selectedIndex = (isProfile || isMyRequests || isCollectionDetail)
+    final selectedIndex =
+        (isProfile || isMyRequests || isCollectionDetail || isTeaPrice)
         ? 0
         : navigationShell.currentIndex;
 
@@ -63,7 +66,8 @@ class FarmerShellScaffold extends ConsumerWidget {
                 isNotifications ||
                 isProfile ||
                 isMyRequests ||
-                isCollectionDetail)
+                isCollectionDetail ||
+                isTeaPrice)
               _buildFarmerPageHeader(
                 context,
 
@@ -72,7 +76,9 @@ class FarmerShellScaffold extends ConsumerWidget {
                 AppStrings.of(
                   context,
 
-                  isCollectionDetail
+                  isTeaPrice
+                      ? 'Tea Price'
+                      : isCollectionDetail
                       ? 'Collection Detail'
                       : isMyRequests
                       ? 'My Requests'
