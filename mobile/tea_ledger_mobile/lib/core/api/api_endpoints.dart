@@ -40,4 +40,16 @@ class ApiEndpoints {
   // Farmer collection details.
 
   static String farmerCollectionDetail(String id) => '/api/collections/$id';
+  // Farmer and collector tea prices.
+
+  static const String currentTeaPrice = '/api/tea-prices/current';
+
+  static const String teaPriceHistory = '/api/tea-prices/history';
+  // Farmer loans and deductions.
+
+  static const String farmerLoans = '/api/loans/farmer';
+
+  static String farmerLoanDetail(String loanId) => '/api/loans/farmer/$loanId';
+
+  static const String farmerDeductions = '/api/deductions/farmer';
 }
