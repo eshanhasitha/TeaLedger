@@ -204,6 +204,10 @@ class _FarmerProfileScreenState extends ConsumerState<FarmerProfileScreen> {
 
             const SizedBox(height: 12),
 
+            _buildRecoveryCodesCard(),
+
+            const SizedBox(height: 12),
+
             _buildLogoutCard(),
           ],
         ),
@@ -513,6 +517,28 @@ class _FarmerProfileScreenState extends ConsumerState<FarmerProfileScreen> {
         onTap: _loggingOut
             ? null
             : () => context.push('/account/change-password'),
+      ),
+    );
+  }
+
+  Widget _buildRecoveryCodesCard() {
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: border),
+      ),
+      child: ListTile(
+        leading: const Icon(Icons.security_outlined, color: Color(0xFF193358)),
+        title: const Text('Recovery Codes'),
+        subtitle: const Text('Set up free password recovery'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: _loggingOut
+            ? null
+            : () => context.push(
+                '/account/recovery-codes',
+                extra: ref.read(localeControllerProvider).languageCode == 'si',
+              ),
       ),
     );
   }

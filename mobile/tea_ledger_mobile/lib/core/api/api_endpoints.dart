@@ -52,4 +52,10 @@ class ApiEndpoints {
   static String farmerLoanDetail(String loanId) => '/api/loans/farmer/$loanId';
 
   static const String farmerDeductions = '/api/deductions/farmer';
+
+  static const String recoveryStatus = '/api/recovery/status';
+
+  static const String generateRecoveryCodes = '/api/recovery/generate';
+
+  static const String recoveryReset = '/api/recovery/reset';
 }

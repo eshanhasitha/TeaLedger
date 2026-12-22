@@ -9,6 +9,8 @@ import 'package:tea_ledger_mobile/features/authentication/data/auth_models.dart'
 import 'package:tea_ledger_mobile/features/authentication/data/auth_repository.dart';
 import 'package:tea_ledger_mobile/features/farmer/dashboard/farmer_dashboard_controller.dart';
 import 'package:tea_ledger_mobile/features/farmer/dashboard/farmer_dashboard_model.dart';
+import 'package:tea_ledger_mobile/features/farmer/finance/farmer_finance_controller.dart';
+import 'package:tea_ledger_mobile/features/farmer/finance/farmer_finance_model.dart';
 import 'package:tea_ledger_mobile/features/farmer/notifications/farmer_notification_controller.dart';
 import 'package:tea_ledger_mobile/features/farmer/profile/farmer_profile_screen.dart';
 import 'package:tea_ledger_mobile/shared/widgets/dashboard_bottom_nav.dart';
@@ -56,6 +58,13 @@ Future<void> _startApp(WidgetTester tester) async {
         authRepositoryProvider.overrideWithValue(_FarmerRepository()),
         localeControllerProvider.overrideWith(_TestLocaleController.new),
         farmerNotificationsProvider.overrideWith((ref) async => []),
+        farmerFinanceProvider.overrideWith(
+          (ref) async => FarmerFinanceData(
+            reportingMonth: DateTime.utc(2026),
+            loans: [],
+            deductions: [],
+          ),
+        ),
         farmerDashboardProvider.overrideWith(
           (ref) async => FarmerDashboard(
             fullName: 'Test Farmer',
