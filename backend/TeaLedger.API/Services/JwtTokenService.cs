@@ -73,7 +73,11 @@ public sealed class JwtService : IJwtTokenService
 
             new(
                 "role",
-                user.Role.ToString())
+                user.Role.ToString()),
+
+            new(
+                "security_stamp",
+                user.SecurityStamp.ToString("N"))
         };
 
         var keyBytes = Encoding.UTF8.GetBytes(

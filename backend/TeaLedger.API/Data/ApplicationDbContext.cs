@@ -50,6 +50,12 @@ public class ApplicationDbContext : DbContext
     public DbSet<OfflineCollectionSync> OfflineCollectionSyncs
         => Set<OfflineCollectionSync>();
 
+    public DbSet<RecoveryCode> RecoveryCodes
+    => Set<RecoveryCode>();
+
+    public DbSet<RecoveryAttempt> RecoveryAttempts
+        => Set<RecoveryAttempt>();
+
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)
     {
@@ -71,6 +77,12 @@ public class ApplicationDbContext : DbContext
 
         modelBuilder.ApplyConfiguration(
             new FinancialLedgerEntryConfiguration());
+            
+        modelBuilder.ApplyConfiguration(
+            new RecoveryCodeConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new RecoveryAttemptConfiguration());
 
         modelBuilder.Entity<User>()
             .HasIndex(x => x.PhoneNumber)

@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using System.IdentityModel.Tokens.Jwt;
 using TeaLedger.API.Authorization;
 using TeaLedger.API.Configuration;
 using TeaLedger.API.Data;
@@ -103,6 +104,44 @@ builder.Services
             options.TokenValidationParameters =
                 ApplicationConfiguration.CreateTokenValidationParameters(
                     jwtSettings);
+            options.Events = new JwtBearerEvents
+            {
+                OnTokenValidated = async context =>
+                {
+                    var principal = context.Principal;
+
+                    var subject = principal?
+                        .FindFirst(JwtRegisteredClaimNames.Sub)?
+                        .Value;
+
+                    var stamp = principal?
+                        .FindFirst("security_stamp")?
+                        .Value;
+
+                    if (!Guid.TryParse(subject, out var userId) ||
+                        !Guid.TryParse(stamp, out var securityStamp))
+                    {
+                        context.Fail("Invalid authentication session.");
+                        return;
+                    }
+
+                    var db = context.HttpContext.RequestServices
+                        .GetRequiredService<ApplicationDbContext>();
+
+                    var valid = await db.Users
+                        .AsNoTracking()
+                        .AnyAsync(
+                            x => x.Id == userId &&
+                                x.IsActive &&
+                                x.SecurityStamp == securityStamp,
+                            context.HttpContext.RequestAborted);
+
+                    if (!valid)
+                    {
+                        context.Fail("Authentication session expired.");
+                    }
+                }
+            };
 
         });
 
@@ -245,6 +284,13 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ISettlementService,
     SettlementService>();
+
+builder.Services.AddScoped<
+    IRecoveryService,
+    RecoveryService>();
+
+builder.Services.AddHostedService<
+    RecoveryCleanupService>();
 
 var corsAllowedOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")

@@ -199,6 +199,9 @@ public sealed class AuthService : IAuthService
 
         user.PasswordHash = _passwordService.HashPassword(
             request.NewPassword);
+
+        user.SecurityStamp = Guid.NewGuid();
+
         user.UpdatedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync(cancellationToken);

@@ -671,6 +671,59 @@ namespace TeaLedger.API.Migrations
                     b.ToTable("PassbookEntries", (string)null);
                 });
 
+            modelBuilder.Entity("TeaLedger.API.Models.RecoveryAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AttemptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("IdentifierHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttemptedAt");
+
+                    b.HasIndex("IdentifierHash", "AttemptedAt");
+
+                    b.ToTable("RecoveryAttempts", (string)null);
+                });
+
+            modelBuilder.Entity("TeaLedger.API.Models.RecoveryCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CodeHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "UsedAt");
+
+                    b.ToTable("RecoveryCodes", (string)null);
+                });
+
             modelBuilder.Entity("TeaLedger.API.Models.Settlement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -870,6 +923,9 @@ namespace TeaLedger.API.Migrations
 
                     b.Property<int>("Role")
                         .HasColumnType("integer");
+
+                    b.Property<Guid>("SecurityStamp")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1141,6 +1197,17 @@ namespace TeaLedger.API.Migrations
                     b.Navigation("Farmer");
                 });
 
+            modelBuilder.Entity("TeaLedger.API.Models.RecoveryCode", b =>
+                {
+                    b.HasOne("TeaLedger.API.Models.User", "User")
+                        .WithMany("RecoveryCodes")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TeaLedger.API.Models.Settlement", b =>
                 {
                     b.HasOne("TeaLedger.API.Models.Farmer", "Farmer")
@@ -1238,6 +1305,8 @@ namespace TeaLedger.API.Migrations
                     b.Navigation("Collector");
 
                     b.Navigation("Farmer");
+
+                    b.Navigation("RecoveryCodes");
                 });
 #pragma warning restore 612, 618
         }
