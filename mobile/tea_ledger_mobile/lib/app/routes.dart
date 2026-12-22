@@ -28,6 +28,7 @@ import '../features/farmer/finance/farmer_finance_screen.dart';
 import '../features/authentication/presentation/forgot_password_screen.dart';
 import '../features/authentication/presentation/recovery_codes_screen.dart';
 import '../features/authentication/presentation/recovery_success_screen.dart';
+import '../features/authentication/presentation/change_password_success_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
@@ -43,9 +44,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       final isPublicRoute =
-          location == '/login' ||
-          location == '/forgot-password' ||
-          location == '/recovery-success';
+        location == '/login' ||
+        location == '/forgot-password' ||
+        location == '/recovery-success' ||
+        location == '/change-password-success';
 
       if (!auth.isAuthenticated) {
         return isPublicRoute ? null : '/login';
@@ -299,6 +301,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/account/change-password',
         builder: (context, state) => const ChangePasswordScreen(),
+      ),
+
+      GoRoute(
+        path: '/change-password-success',
+        builder: (context, state) => const ChangePasswordSuccessScreen(),
       ),
     ],
   );
