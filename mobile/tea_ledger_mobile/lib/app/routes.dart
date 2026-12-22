@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,7 +7,6 @@ import '../core/auth/auth_providers.dart';
 import '../features/authentication/presentation/login_screen.dart';
 import '../features/farmer/dashboard/farmer_dashboard_screen.dart';
 import '../features/collector/dashboard/collector_dashboard_screen.dart';
-import '../shared/widgets/app_loading.dart';
 import '../shared/widgets/dashboard_section_placeholder.dart';
 import '../shared/widgets/dashboard_shell.dart';
 import '../features/farmer/tea_ready/tea_ready_screen.dart';
@@ -28,6 +27,7 @@ import '../features/farmer/finance/farmer_finance_screen.dart';
 import '../features/authentication/presentation/forgot_password_screen.dart';
 import '../features/authentication/presentation/recovery_codes_screen.dart';
 import '../features/authentication/presentation/recovery_success_screen.dart';
+import '../features/authentication/presentation/change_password_success_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
@@ -45,7 +45,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final isPublicRoute =
           location == '/login' ||
           location == '/forgot-password' ||
-          location == '/recovery-success';
+          location == '/recovery-success' ||
+          location == '/change-password-success';
 
       if (!auth.isAuthenticated) {
         return isPublicRoute ? null : '/login';
@@ -66,7 +67,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (context, state) => const AppLoading()),
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SizedBox.shrink(),
+      ),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
 
       GoRoute(
@@ -299,6 +303,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/account/change-password',
         builder: (context, state) => const ChangePasswordScreen(),
+      ),
+
+      GoRoute(
+        path: '/change-password-success',
+        builder: (context, state) => const ChangePasswordSuccessScreen(),
       ),
     ],
   );

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/localization/locale_controller.dart';
+import '../../../shared/widgets/tea_ledger_confirm_dialog.dart';
 
 import '../../authentication/data/auth_models.dart';
 
@@ -74,32 +75,13 @@ class _FarmerProfileScreenState extends ConsumerState<FarmerProfileScreen> {
     setState(() => _loggingOut = true);
 
     try {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showTeaLedgerConfirmDialog(
         context: context,
-
-        builder: (dialogContext) {
-          return AlertDialog(
-            title: Text(tr('Log out')),
-
-            content: Text(tr('Are you sure you want to log out?')),
-
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-
-                child: Text(tr('Cancel')),
-              ),
-
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-
-                style: TextButton.styleFrom(foregroundColor: red),
-
-                child: Text(tr('Log out')),
-              ),
-            ],
-          );
-        },
+        title: tr('Log out'),
+        message: tr('Are you sure you want to log out?'),
+        cancelLabel: tr('Cancel'),
+        confirmLabel: tr('Log out'),
+        destructive: true,
       );
 
       if (confirmed != true || !mounted) return;

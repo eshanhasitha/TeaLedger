@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="tea_ledger_mobile"
+        android:label="TeaLedger"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

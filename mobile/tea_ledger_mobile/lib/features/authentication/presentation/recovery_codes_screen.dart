@@ -1,8 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/recovery_repository.dart';
 import '../models/recovery_status.dart';
+import '../../../shared/widgets/tea_ledger_confirm_dialog.dart';
 
 class RecoveryCodesScreen extends ConsumerStatefulWidget {
   const RecoveryCodesScreen({super.key, this.isSinhala = false});
@@ -79,30 +80,18 @@ class _RecoveryCodesScreenState extends ConsumerState<RecoveryCodesScreen> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showTeaLedgerConfirmDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(_tr('Generate recovery codes?', 'ප්‍රතිසාධන කේත සාදන්නද?')),
-        content: Text(
-          _tr(
-            'All previous recovery codes will become invalid.',
-            'පෙර ප්‍රතිසාධන කේත සියල්ල අවලංගු වේ.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(_tr('Cancel', 'අවලංගු කරන්න')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(_tr('Generate', 'සාදන්න')),
-          ),
-        ],
+      title: _tr('Generate recovery codes?', 'ප්‍රතිසාධන කේත සාදන්නද?'),
+      message: _tr(
+        'All previous recovery codes will become invalid.',
+        'පෙර ප්‍රතිසාධන කේත සියල්ල අවලංගු වේ.',
       ),
+      cancelLabel: _tr('Cancel', 'අවලංගු කරන්න'),
+      confirmLabel: _tr('Generate', 'සාදන්න'),
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() {
       _generating = true;
