@@ -1,6 +1,6 @@
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show GlobalCupertinoLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    as flutter_l10n;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/auth_providers.dart';
@@ -19,20 +19,24 @@ class _TeaLedgerAppState extends ConsumerState<TeaLedgerApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.deferFirstFrame();
 
     Future.microtask(() async {
-      if (!mounted) return;
-
       try {
-        await ref.read(localeControllerProvider.notifier).restoreLanguage();
-      } catch (_) {
-        // Keep the default English locale
-        // if preference storage is unavailable.
+        if (mounted) {
+          try {
+            await ref.read(localeControllerProvider.notifier).restoreLanguage();
+          } catch (_) {
+            // Keep the default English locale if preference storage is unavailable.
+          }
+
+          if (mounted) {
+            await ref.read(authControllerProvider).restoreSession();
+          }
+        }
+      } finally {
+        WidgetsBinding.instance.allowFirstFrame();
       }
-
-      if (!mounted) return;
-
-      await ref.read(authControllerProvider).restoreSession();
     });
   }
 
@@ -47,10 +51,12 @@ class _TeaLedgerAppState extends ConsumerState<TeaLedgerApp> {
       theme: TeaLedgerTheme.light,
       routerConfig: router,
       locale: locale,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        DefaultWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+      localizationsDelegates: [
+        // Screens that use Flutter's Material library (such as
+        // ChangePasswordScreen) need Flutter's MaterialLocalizations type.
+        flutter_l10n.GlobalMaterialLocalizations.delegate,
+        flutter_l10n.GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: const [Locale('en'), Locale('si')],
     );

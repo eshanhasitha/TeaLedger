@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/auth/auth_providers.dart';
+import '../../../../shared/widgets/tea_ledger_confirm_dialog.dart';
 import 'account_profile_controller.dart';
 
 class AccountProfileScreen extends ConsumerStatefulWidget {
@@ -31,6 +32,15 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
   }
 
   Future<void> _logout() async {
+    final confirmed = await showTeaLedgerConfirmDialog(
+      context: context,
+      title: 'Log out?',
+      message: 'Are you sure you want to log out?',
+      confirmLabel: 'Log out',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
     await ref.read(authControllerProvider).logout();
 
     if (!mounted) return;

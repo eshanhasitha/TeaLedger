@@ -41,6 +41,11 @@ class _CollectionRequestScreenState
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: Text(accept ? 'Accept request' : 'Reject request'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -74,9 +79,12 @@ class _CollectionRequestScreenState
                   Navigator.pop(dialogContext, noteController.text),
               style: ElevatedButton.styleFrom(
                 backgroundColor: accept
-                    ? const Color(0xFF28683A)
+                    ? const Color(0xFF2E7D32)
                     : const Color(0xFFB42318),
                 foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               child: Text(accept ? 'Accept' : 'Reject'),
             ),

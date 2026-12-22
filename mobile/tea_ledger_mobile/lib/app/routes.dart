@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,7 +7,6 @@ import '../core/auth/auth_providers.dart';
 import '../features/authentication/presentation/login_screen.dart';
 import '../features/farmer/dashboard/farmer_dashboard_screen.dart';
 import '../features/collector/dashboard/collector_dashboard_screen.dart';
-import '../shared/widgets/app_loading.dart';
 import '../shared/widgets/dashboard_section_placeholder.dart';
 import '../shared/widgets/dashboard_shell.dart';
 import '../features/farmer/tea_ready/tea_ready_screen.dart';
@@ -44,10 +43,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       final isPublicRoute =
-        location == '/login' ||
-        location == '/forgot-password' ||
-        location == '/recovery-success' ||
-        location == '/change-password-success';
+          location == '/login' ||
+          location == '/forgot-password' ||
+          location == '/recovery-success' ||
+          location == '/change-password-success';
 
       if (!auth.isAuthenticated) {
         return isPublicRoute ? null : '/login';
@@ -68,7 +67,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (context, state) => const AppLoading()),
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SizedBox.shrink(),
+      ),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
 
       GoRoute(
