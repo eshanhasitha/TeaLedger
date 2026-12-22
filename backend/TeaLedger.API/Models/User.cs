@@ -28,4 +28,8 @@ public class User
     public Farmer? Farmer { get; set; }
 
     public Collector? Collector { get; set; }
+    public Guid SecurityStamp { get; set; } = Guid.NewGuid();
+
+    public ICollection<RecoveryCode> RecoveryCodes { get; set; }
+        = new List<RecoveryCode>();
 }
