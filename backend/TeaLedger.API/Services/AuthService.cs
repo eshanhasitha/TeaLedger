@@ -178,9 +178,9 @@ public sealed class AuthService : IAuthService
     }
 
     public async Task<bool> ChangePasswordAsync(
-        Guid userId,
-        ChangePasswordRequest request,
-        CancellationToken cancellationToken = default)
+    Guid userId,
+    ChangePasswordRequest request,
+    CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(request.CurrentPassword) ||
             !_passwordService.IsValidPassword(request.NewPassword) ||
@@ -190,11 +190,13 @@ public sealed class AuthService : IAuthService
         }
 
         var user = await _db.Users
+            .AsNoTracking()
             .FirstOrDefaultAsync(
                 x => x.Id == userId,
                 cancellationToken);
 
-        if (user is null || !user.IsActive ||
+        if (user is null ||
+            !user.IsActive ||
             !_passwordService.VerifyPassword(
                 request.CurrentPassword,
                 user.PasswordHash))
@@ -202,15 +204,43 @@ public sealed class AuthService : IAuthService
             return false;
         }
 
-        user.PasswordHash = _passwordService.HashPassword(
-            request.NewPassword);
+        // Prevent reusing the current password.
+        if (_passwordService.VerifyPassword(
+            request.NewPassword,
+            user.PasswordHash))
+        {
+            return false;
+        }
 
-        user.SecurityStamp = Guid.NewGuid();
+        var newPasswordHash =
+            _passwordService.HashPassword(request.NewPassword);
 
-        user.UpdatedAt = DateTime.UtcNow;
+        var newSecurityStamp = Guid.NewGuid();
 
-        await _db.SaveChangesAsync(cancellationToken);
-        return true;
+        var updatedAt = DateTime.UtcNow;
+
+        // Prevent concurrent password changes from overwriting
+        // one another.
+        var updated = await _db.Users
+            .Where(x =>
+                x.Id == userId &&
+                x.IsActive &&
+                x.PasswordHash == user.PasswordHash &&
+                x.SecurityStamp == user.SecurityStamp)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        x => x.PasswordHash,
+                        newPasswordHash)
+                    .SetProperty(
+                        x => x.SecurityStamp,
+                        newSecurityStamp)
+                    .SetProperty(
+                        x => x.UpdatedAt,
+                        updatedAt),
+                cancellationToken);
+
+        return updated == 1;
     }
 
     public async Task<CurrentUserResponse?> GetCurrentUserAsync(
