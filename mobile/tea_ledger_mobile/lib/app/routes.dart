@@ -25,6 +25,9 @@ import '../features/farmer/tea_ready/request_submitted_args.dart';
 import '../features/farmer/collection_detail/collection_detail_screen.dart';
 import '../features/farmer/tea_price/farmer_tea_price_screen.dart';
 import '../features/farmer/finance/farmer_finance_screen.dart';
+import '../features/authentication/presentation/forgot_password_screen.dart';
+import '../features/authentication/presentation/recovery_codes_screen.dart';
+import '../features/authentication/presentation/recovery_success_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
@@ -39,11 +42,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return location == '/splash' ? null : '/splash';
       }
 
+      final isPublicRoute =
+          location == '/login' ||
+          location == '/forgot-password' ||
+          location == '/recovery-success';
+
       if (!auth.isAuthenticated) {
-        return location == '/login' ? null : '/login';
+        return isPublicRoute ? null : '/login';
       }
 
-      if (location == '/login' || location == '/splash') {
+      if (isPublicRoute || location == '/splash') {
         return auth.isFarmer ? '/farmer' : '/collector';
       }
 
@@ -60,6 +68,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (context, state) => const AppLoading()),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+
+      GoRoute(
+        path: '/forgot-password',
+        builder: (context, state) =>
+            ForgotPasswordScreen(isSinhala: state.extra == true),
+      ),
+      GoRoute(
+        path: '/recovery-success',
+        builder: (context, state) =>
+            RecoverySuccessScreen(isSinhala: state.extra == true),
+      ),
+      GoRoute(
+        path: '/account/recovery-codes',
+        builder: (context, state) =>
+            RecoveryCodesScreen(isSinhala: state.extra == true),
+      ),
 
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

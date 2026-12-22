@@ -232,6 +232,23 @@ class _CollectorProfileScreenState
             ),
           ),
 
+          Card(
+            color: Colors.white,
+            child: ListTile(
+              leading: const Icon(
+                Icons.security_outlined,
+                color: Color(0xFF193358),
+              ),
+              title: const Text('Recovery Codes'),
+              subtitle: const Text('Set up free password recovery'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(
+                '/account/recovery-codes',
+                extra: Localizations.localeOf(context).languageCode == 'si',
+              ),
+            ),
+          ),
+
           const SizedBox(height: 16),
 
           SizedBox(

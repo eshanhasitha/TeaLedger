@@ -119,31 +119,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _forgotPassword() {
-    // Replace this dialog with the password recovery
-    // route when the backend recovery API is verified.
-
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: Text(_tr('Forgot password?', 'මුරපදය අමතකද?')),
-          content: Text(
-            _tr(
-              'Please contact your TeaLedger administrator '
-                  'for assistance resetting your password.',
-              'මුරපදය නැවත සැකසීමට TeaLedger '
-                  'පරිපාලක අමතන්න.',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(_tr('OK', 'හරි')),
-            ),
-          ],
-        );
-      },
-    );
+    context.push('/forgot-password', extra: _isSinhala);
   }
 
   @override
@@ -285,7 +261,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildLabel(
-              _tr('Phone number or username', 'දුරකථන අංකය හෝ පරිශීලක නාමය'),
+              _tr('Phone number', 'දුරකථන අංකය'),
             ),
 
             const SizedBox(height: 6),
