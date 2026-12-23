@@ -139,10 +139,7 @@ public class CollectionRequestService
                 FarmerName = x.Farmer.User.FullName,
 
                 FarmerCode = x.Farmer.FarmerCode,
-
-                EstimatedQuantityKg =
-                    x.EstimatedQuantityKg,
-
+                EstimatedQuantityKg = x.EstimatedQuantityKg,
                 NumberOfBags = x.NumberOfBags,
 
                 Status = x.Status,
@@ -193,45 +190,140 @@ public class CollectionRequestService
 
 
     public async Task<IReadOnlyList<CollectionRequestDto>>
-        GetCollectorRequestsAsync(
-            Guid collectorUserId,
-            CollectionRequestStatus? status,
-            CancellationToken ct)
+    GetCollectorRequestsAsync(
+        Guid collectorUserId,
+        CollectionRequestStatus? status,
+        CancellationToken ct,
+        bool todayOnly = false)
     {
         var collector = await _db.Collectors
+            .AsNoTracking()
             .SingleOrDefaultAsync(
-                x => x.UserId == collectorUserId, ct);
+                x => x.UserId == collectorUserId,
+                ct);
 
         if (collector == null)
+        {
             throw new UnauthorizedAccessException(
                 "Collector profile not found.");
+        }
+
+        // Sri Lanka Standard Time: UTC +05:30.
+        var offset = TimeSpan.FromMinutes(330);
+
+        var sriLankaToday = DateTime.UtcNow
+            .Add(offset)
+            .Date;
+
+        var startUtc = DateTime.SpecifyKind(
+            sriLankaToday.Subtract(offset),
+            DateTimeKind.Utc);
+
+        var endUtc = startUtc.AddDays(1);
 
         var query = _db.CollectionRequests
             .AsNoTracking()
-            .Include(x => x.Farmer)
-                .ThenInclude(x => x.User)
-            .Where(x => x.Farmer.CollectorId == collector.Id);
+            .Where(x =>
+                x.Farmer.CollectorId == collector.Id);
 
         if (status.HasValue)
-            query = query.Where(x => x.Status == status.Value);
+        {
+            query = query.Where(
+                x => x.Status == status.Value);
+        }
+
+        if (todayOnly)
+        {
+            query = query.Where(x =>
+
+                // Include unfinished requests.
+                (
+                    (x.Status == CollectionRequestStatus.Pending ||
+                    x.Status == CollectionRequestStatus.Accepted) &&
+                    x.RequestedAt < endUtc
+                )
+
+                ||
+
+                // Collections completed today.
+                (
+                    x.Status == CollectionRequestStatus.Collected &&
+                    x.Collection != null &&
+                    (x.Collection.Status == CollectionStatus.Collected ||
+                    x.Collection.Status == CollectionStatus.Synced) &&
+                    x.Collection.CollectedAt >= startUtc &&
+                    x.Collection.CollectedAt < endUtc
+                )
+
+                ||
+
+                // Unsuccessful collection attempts today.
+                (
+                    x.Status == CollectionRequestStatus.NotCollected &&
+                    x.RespondedAt >= startUtc &&
+                    x.RespondedAt < endUtc
+                )
+            );
+        }
 
         return await query
-            .OrderByDescending(x => x.RequestedAt)
+            .OrderBy(x => x.RequestedAt)
+            .ThenBy(x => x.Id)
             .Select(x => new CollectionRequestDto
             {
                 Id = x.Id,
+
                 FarmerId = x.FarmerId,
+
                 FarmerName = x.Farmer.User.FullName,
+
                 FarmerCode = x.Farmer.FarmerCode,
                 EstimatedQuantityKg = x.EstimatedQuantityKg,
                 NumberOfBags = x.NumberOfBags,
                 Status = x.Status,
+
                 RequestedAt = x.RequestedAt,
+
                 RespondedAt = x.RespondedAt,
-                CollectorNote = x.CollectorNote
+
+                CollectorNote = x.CollectorNote,
+
+                AcceptedByCollectorId = x.AcceptedByCollectorId,
+
+                AcceptedByCollectorName = x.AcceptedByCollectorName,
+
+                AcceptedAt = x.AcceptedAt ??
+                    (x.Status == CollectionRequestStatus.Accepted
+                        ? x.RespondedAt
+                        : null),
+
+                CollectionId =
+                    x.Collection != null &&
+                    x.Status == CollectionRequestStatus.Collected &&
+                    (x.Collection.Status == CollectionStatus.Collected ||
+                     x.Collection.Status == CollectionStatus.Synced)
+                        ? x.Collection.Id
+                        : (Guid?)null,
+
+                CollectedAt =
+                    x.Collection != null &&
+                    x.Status == CollectionRequestStatus.Collected &&
+                    (x.Collection.Status == CollectionStatus.Collected ||
+                     x.Collection.Status == CollectionStatus.Synced)
+                        ? x.Collection.CollectedAt
+                        : (DateTime?)null,
+
+                FinalWeightKg =
+                    x.Collection != null &&
+                    x.Status == CollectionRequestStatus.Collected &&
+                    (x.Collection.Status == CollectionStatus.Collected ||
+                     x.Collection.Status == CollectionStatus.Synced)
+                        ? x.Collection.FinalWeight
+                        : (decimal?)null
+
             })
             .ToListAsync(ct);
-    }
+}
 
     
     public async Task<CollectionRequestDto?> DecideAsync(

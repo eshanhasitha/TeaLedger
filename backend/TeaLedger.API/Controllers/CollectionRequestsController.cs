@@ -67,10 +67,16 @@ public class CollectionRequestsController : ControllerBase
     [HttpGet("collector")]
     public async Task<IActionResult> Collector(
         [FromQuery] CollectionRequestStatus? status,
-        CancellationToken ct)
+        CancellationToken ct,
+        [FromQuery] bool todayOnly = false)
     {
-        return Ok(await _service.GetCollectorRequestsAsync(
-            CurrentUserId(), status, ct));
+        var result = await _service.GetCollectorRequestsAsync(
+            CurrentUserId(),
+            status,
+            ct,
+            todayOnly);
+
+        return Ok(result);
     }
 
     [Authorize(Policy = AuthorizationPolicies.CollectorOnly)]
