@@ -230,7 +230,10 @@ class FarmerShellScaffold extends ConsumerWidget {
 }
 
 class CollectorShellScaffold extends ConsumerWidget {
-  const CollectorShellScaffold({super.key, required this.navigationShell});
+  const CollectorShellScaffold({
+    super.key,
+    required this.navigationShell,
+  });
 
   final StatefulNavigationShell navigationShell;
 
@@ -248,15 +251,18 @@ class CollectorShellScaffold extends ConsumerWidget {
     final fullName = auth.user?.fullName ?? 'Collector';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9F7),
+      backgroundColor: const Color(0xFFF5F7FA),
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
             DashboardHeader(
-              roleLabel: 'Collector Portal',
+              roleLabel: 'COLLECTOR PORTAL',
               fullName: fullName,
-              onNotifications: () => _showComingSoon(context, 'Notifications'),
+              primaryColor: const Color(0xFF193358),
+              avatarBackgroundColor: const Color(0xFFD8E4FC),
+              onNotifications: () =>
+                  _showComingSoon(context, 'Notifications'),
               onProfile: () => context.push('/collector/profile'),
             ),
             Expanded(child: navigationShell),
@@ -266,6 +272,10 @@ class CollectorShellScaffold extends ConsumerWidget {
       bottomNavigationBar: DashboardBottomNav(
         items: CollectorDashboardScreen.navItems,
         selectedIndex: navigationShell.currentIndex,
+        activeColor: const Color(0xFF193358),
+        inactiveColor: const Color(0xFF8C95A1),
+        selectedBackgroundColor: const Color(0xFFE8EDF9),
+        itemRadius: 12,
         onTap: (index) {
           navigationShell.goBranch(
             index,

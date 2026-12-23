@@ -1,11 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' as fl;
 
 import 'package:tea_ledger_mobile/features/farmer/dashboard/farmer_dashboard_controller.dart';
 import 'package:tea_ledger_mobile/features/farmer/dashboard/farmer_dashboard_model.dart';
 import 'package:tea_ledger_mobile/features/farmer/dashboard/farmer_dashboard_screen.dart';
 import 'package:tea_ledger_mobile/features/collector/dashboard/collector_dashboard_screen.dart';
+import 'package:tea_ledger_mobile/features/collector/dashboard/collector_today_provider.dart';
 import 'package:tea_ledger_mobile/shared/widgets/dashboard_bottom_nav.dart';
 
 void main() {
@@ -67,19 +69,25 @@ void main() {
   group('Collector dashboard', () {
     testWidgets('displays collector dashboard content', (tester) async {
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(home: CollectorDashboardScreen()),
+        ProviderScope(
+          overrides: [
+            collectorTodayProvider.overrideWith(
+              (ref) async => const CollectorTodayData(requests: []),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: [fl.GlobalMaterialLocalizations.delegate],
+            supportedLocales: const [Locale('en')],
+            home: CollectorDashboardScreen(),
+          ),
         ),
       );
+      await tester.pumpAndSettle();
 
-      expect(find.text('TODAY AT A GLANCE'), findsOneWidget);
-      expect(find.text('Collection requests'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Quick actions'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Quick actions'), findsOneWidget);
+      expect(find.text('Today’s collection list'), findsOneWidget);
+      expect(find.text('Pending'), findsWidgets);
+      expect(find.text('Collected'), findsWidgets);
+      expect(find.text('Not collected'), findsWidgets);
     });
 
     testWidgets('displays collector bottom navigation', (tester) async {
