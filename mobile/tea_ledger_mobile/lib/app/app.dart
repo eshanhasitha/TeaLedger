@@ -1,6 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_localizations/flutter_localizations.dart'
-    as flutter_l10n;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/auth_providers.dart';
