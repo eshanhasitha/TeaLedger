@@ -53,6 +53,11 @@ class ApiEndpoints {
 
   static const String farmerDeductions = '/api/deductions/farmer';
 
+  static const String farmerSettlements = '/api/settlements/farmer';
+
+  static String farmerSettlementDetail(String settlementId) =>
+      '$farmerSettlements/$settlementId';
+
   static const String recoveryStatus = '/api/recovery/status';
 
   static const String generateRecoveryCodes = '/api/recovery/generate';
