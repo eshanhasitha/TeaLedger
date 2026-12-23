@@ -7,6 +7,8 @@ class DashboardHeader extends StatelessWidget {
     required this.fullName,
     this.onNotifications,
     this.onProfile,
+    this.primaryColor = const Color(0xFF193458),
+    this.avatarBackgroundColor = const Color(0xFFD9E5FC),
   });
 
   final String roleLabel;
@@ -14,6 +16,8 @@ class DashboardHeader extends StatelessWidget {
 
   final VoidCallback? onNotifications;
   final VoidCallback? onProfile;
+  final Color primaryColor;
+  final Color avatarBackgroundColor;
 
   static const navy = Color(0xFF193458);
   static const green = Color(0xFF19764C);
@@ -65,7 +69,7 @@ class DashboardHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
 
               children: [
-                const Text.rich(
+                Text.rich(
                   TextSpan(
                     children: [
                       TextSpan(
@@ -73,14 +77,15 @@ class DashboardHeader extends StatelessWidget {
                         style: TextStyle(color: green),
                       ),
 
-                      TextSpan(
-                        text: 'Ledger',
-                        style: TextStyle(color: navy),
-                      ),
+                      TextSpan(text: 'Ledger'),
                     ],
                   ),
 
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: primaryColor,
+                  ),
                 ),
 
                 Text(
@@ -101,9 +106,9 @@ class DashboardHeader extends StatelessWidget {
             onPressed: onNotifications,
             tooltip: 'Notifications',
 
-            icon: const Icon(
+            icon: Icon(
               Icons.notifications_none_rounded,
-              color: navy,
+              color: primaryColor,
               size: 23,
             ),
           ),
@@ -115,11 +120,11 @@ class DashboardHeader extends StatelessWidget {
               onTap: onProfile,
               child: CircleAvatar(
                 radius: 17,
-                backgroundColor: const Color(0xFFD9E5FC),
+                backgroundColor: avatarBackgroundColor,
                 child: Text(
                   initials,
-                  style: const TextStyle(
-                    color: navy,
+                  style: TextStyle(
+                    color: primaryColor,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),

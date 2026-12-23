@@ -83,26 +83,72 @@ class CollectionRequest {
     required this.estimatedQuantityKg,
     required this.status,
     required this.requestedAt,
+    this.numberOfBags,
     this.respondedAt,
     this.collectorNote,
+    this.collectionId,
+    this.collectedAt,
+    this.finalWeightKg,
   });
 
   final String id;
   final String farmerId;
   final String farmerName;
   final String farmerCode;
+
   final double estimatedQuantityKg;
+  final int? numberOfBags;
+
   final CollectionRequestStatus status;
+
   final DateTime requestedAt;
   final DateTime? respondedAt;
-  final String? collectorNote;
 
-  factory CollectionRequest.fromJson(Map<String, dynamic> json) {
+  final String? collectorNote;
+  final String? collectionId;
+  final DateTime? collectedAt;
+  final double? finalWeightKg;
+
+  String get initials {
+    final parts = farmerName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+
+    if (parts.isEmpty) return 'F';
+
+    if (parts.length == 1) {
+      return String.fromCharCode(
+        parts.first.runes.first,
+      ).toUpperCase();
+    }
+
+    return (
+      String.fromCharCode(parts.first.runes.first) +
+      String.fromCharCode(parts.last.runes.first)
+    ).toUpperCase();
+  }
+
+  bool get isPending =>
+      status == CollectionRequestStatus.pending ||
+      status == CollectionRequestStatus.accepted;
+
+  bool get isCollected =>
+      status == CollectionRequestStatus.collected &&
+      collectionId != null;
+
+  bool get isNotCollected =>
+      status == CollectionRequestStatus.notCollected;
+
+  factory CollectionRequest.fromJson(
+    Map<String, dynamic> json,
+  ) {
     final quantity = json['estimatedQuantityKg'];
 
     if (quantity is! num) {
       throw const FormatException(
-        'Invalid estimated quantity in collection request.',
+        'Invalid estimated collection quantity.',
       );
     }
 
@@ -112,12 +158,20 @@ class CollectionRequest {
       farmerName: json['farmerName']?.toString() ?? '',
       farmerCode: json['farmerCode']?.toString() ?? '',
       estimatedQuantityKg: quantity.toDouble(),
+      numberOfBags:
+          (json['numberOfBags'] as num?)?.toInt(),
       status: CollectionRequestStatus.fromJson(json['status']),
       requestedAt: DateTime.parse(json['requestedAt'].toString()),
       respondedAt: json['respondedAt'] == null
           ? null
           : DateTime.parse(json['respondedAt'].toString()),
       collectorNote: json['collectorNote']?.toString(),
+      collectionId: json['collectionId']?.toString(),
+      collectedAt: json['collectedAt'] == null
+          ? null
+          : DateTime.parse(json['collectedAt'].toString()),
+      finalWeightKg:
+          (json['finalWeightKg'] as num?)?.toDouble(),
     );
   }
 }

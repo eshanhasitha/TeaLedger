@@ -20,11 +20,19 @@ class DashboardBottomNav extends StatelessWidget {
     required this.items,
     required this.selectedIndex,
     required this.onTap,
+    this.activeColor = const Color(0xFF193458),
+    this.inactiveColor = const Color(0xFF89919C),
+    this.selectedBackgroundColor = const Color(0xFFE8EDF9),
+    this.itemRadius = 10,
   });
 
   final List<DashboardNavItem> items;
   final int selectedIndex;
   final ValueChanged<int> onTap;
+  final Color activeColor;
+  final Color inactiveColor;
+  final Color selectedBackgroundColor;
+  final double itemRadius;
 
   static const navy = Color(0xFF193458);
   static const secondary = Color(0xFF89919C);
@@ -50,7 +58,7 @@ class DashboardBottomNav extends StatelessWidget {
 
               final selected = selectedIndex == index;
 
-              final color = selected ? navy : secondary;
+              final color = selected ? activeColor : inactiveColor;
 
               return Expanded(
                 child: Semantics(
@@ -60,7 +68,7 @@ class DashboardBottomNav extends StatelessWidget {
                   child: InkWell(
                     onTap: () => onTap(index),
 
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(itemRadius),
 
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 54),
@@ -72,10 +80,10 @@ class DashboardBottomNav extends StatelessWidget {
 
                       decoration: BoxDecoration(
                         color: selected
-                            ? const Color(0xFFE8EDF9)
+                            ? selectedBackgroundColor
                             : Colors.transparent,
 
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(itemRadius),
                       ),
 
                       child: Column(

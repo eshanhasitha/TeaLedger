@@ -12,12 +12,17 @@ class CollectionRequestRepository {
 
   Future<List<CollectionRequest>> getRequests({
     CollectionRequestStatus? status,
+    bool todayOnly = false,
   }) async {
     final response = await _apiClient.dio.get(
       ApiEndpoints.collectorCollectionRequests,
-      queryParameters: status == null
-          ? null
-          : {'status': status.apiValue},
+      queryParameters: {
+        if (status != null)
+          'status': status.apiValue,
+
+        if (todayOnly)
+          'todayOnly': true,
+      },
     );
 
     final data = response.data;
@@ -28,13 +33,11 @@ class CollectionRequestRepository {
       );
     }
 
-    return data
-        .map(
-          (item) => CollectionRequest.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
-        )
-        .toList();
+    return data.map((item) {
+      return CollectionRequest.fromJson(
+        Map<String, dynamic>.from(item as Map),
+      );
+    }).toList();
   }
 
   Future<CollectionRequest> decideRequest({
