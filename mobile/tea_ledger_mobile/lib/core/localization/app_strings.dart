@@ -207,6 +207,43 @@ class AppStrings {
 
     'You will get a notification when your collector accepts or collects.':
         'තේ එකතු කරන්නා ඔබගේ ඉල්ලීම පිළිගත් විට හෝ තේ එකතු කළ විට ඔබට දැනුම්දීමක් ලැබෙනු ඇත.',
+
+    'Finalized': 'අවසන් කළ',
+    'Draft': 'කෙටුම්පත',
+
+    'kg verified': 'කිලෝ තහවුරු කළ',
+
+    'Gross tea income': 'දළ තේ ආදායම',
+    'Loan installment': 'ණය වාරිකය',
+
+    'Other deductions': 'වෙනත් අඩු කිරීම්',
+    'Other recorded deductions': 'වෙනත් සටහන් කළ අඩු කිරීම්',
+
+    'Net payment': 'ශුද්ධ ගෙවීම',
+
+    'Provisional net payment': 'තාවකාලික ශුද්ධ ගෙවීම',
+    'Cancelled amount': 'අවලංගු කළ මුදල',
+
+    'Previous settlements': 'පෙර මාසික ගෙවීම්',
+    'Other settlements': 'වෙනත් මාසික ගෙවීම්',
+    'Net': 'ශුද්ධ',
+
+    'Payment recorded': 'ගෙවීම සටහන් කර ඇත',
+
+    'No settlements yet': 'මාසික ගෙවීම් තවම නැත',
+
+    'No previous settlements.': 'පෙර මාසික ගෙවීම් නොමැත.',
+
+    'Your monthly tea settlements will appear here once created.':
+        'ඔබගේ මාසික තේ ගෙවීම් සකස් කළ පසු මෙහි පෙන්වනු ඇත.',
+
+    'Unable to load settlements': 'මාසික ගෙවීම් ලබා ගැනීමට නොහැකිය.',
+
+    'This settlement is provisional and has not been paid.':
+        'මෙම ගෙවීම තාවකාලික වන අතර තවම ගෙවා නොමැත.',
+
+    'This settlement was cancelled and is not payable.':
+        'මෙම ගෙවීම අවලංගු කර ඇති අතර ගෙවිය යුතු නොවේ.',
   };
 
   static String of(BuildContext context, String text) {
