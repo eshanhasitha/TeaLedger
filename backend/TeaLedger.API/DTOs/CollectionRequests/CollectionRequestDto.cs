@@ -36,6 +36,5 @@ public sealed class CollectionRequestDto
     public DateTime? CollectedAt { get; set; }
 
     public decimal? FinalWeightKg { get; set; }
-
     public Guid? CollectionId { get; set; }
 }
