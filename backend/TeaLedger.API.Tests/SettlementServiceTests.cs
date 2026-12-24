@@ -1,6 +1,7 @@
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using TeaLedger.API.Data;
 using TeaLedger.API.DTOs.Settlements;
 using TeaLedger.API.Models;
@@ -52,7 +53,7 @@ public sealed class SettlementServiceTests
                         nameof(Settlement.Month)]));
         Assert.True(monthlyUniqueIndex.IsUnique);
 
-        var service = new SettlementService(db);
+        var service = CreateService(db);
         var input = new CreateSettlementDto
         {
             FarmerId = farmer.Id,
@@ -124,7 +125,7 @@ public sealed class SettlementServiceTests
             CreateSettlement(secondFarmer.Id));
         await db.SaveChangesAsync();
 
-        var service = new SettlementService(db);
+        var service = CreateService(db);
         var firstRows = await service.GetFarmerSettlementsAsync(
             firstUser.Id, CancellationToken.None);
         var secondSettlementId = await db.Settlements
@@ -240,4 +241,11 @@ public sealed class SettlementServiceTests
             SettlementService.CalculateNetSettlement(
                 1000m, 700m, 400m));
     }
+
+    private static SettlementService CreateService(
+        ApplicationDbContext db) =>
+        new(
+            db,
+            new NullNotificationService(),
+            NullLogger<SettlementService>.Instance);
 }

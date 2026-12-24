@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using TeaLedger.API.Data;
 using TeaLedger.API.DTOs.Settlements;
 using TeaLedger.API.Models;
@@ -55,7 +56,10 @@ public sealed class SettlementConcurrencyPostgresTests
                 try
                 {
                     await using var db = new ApplicationDbContext(options);
-                    await new SettlementService(db).CreateAsync(
+                    await new SettlementService(
+                        db,
+                        new NullNotificationService(),
+                        NullLogger<SettlementService>.Instance).CreateAsync(
                         Guid.NewGuid(),
                         new CreateSettlementDto
                         {
