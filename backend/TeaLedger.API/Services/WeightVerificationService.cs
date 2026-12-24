@@ -11,14 +11,23 @@ namespace TeaLedger.API.Services;
 public class WeightVerificationService
 {
     private readonly ApplicationDbContext _db;
+
     private readonly IActivityLogService _activityLog;
+
+    private readonly INotificationService? _notifications;
+
+    private readonly ILogger<WeightVerificationService>? _logger;
 
     public WeightVerificationService(
         ApplicationDbContext db,
-        IActivityLogService activityLog)
+        IActivityLogService activityLog,
+        INotificationService? notifications = null,
+        ILogger<WeightVerificationService>? logger = null)
     {
         _db = db;
         _activityLog = activityLog;
+        _notifications = notifications;
+        _logger = logger;
     }
 
     public static decimal CalculateFinalWeight(
@@ -42,14 +51,24 @@ public class WeightVerificationService
         var totalReduction =
             waterReduction + bagWeight + otherReduction;
 
-        if (totalReduction > grossWeight)
+        if (totalReduction >= grossWeight)
+        {
             throw new ArgumentException(
-                "Total reductions cannot exceed gross weight.");
+                "Final weight must be greater than zero.");
+        }
 
-        return decimal.Round(
+        var finalWeight = decimal.Round(
             grossWeight - totalReduction,
             3,
             MidpointRounding.AwayFromZero);
+
+        if (finalWeight <= 0m)
+        {
+            throw new ArgumentException(
+                "Final weight must be greater than zero.");
+        }
+
+        return finalWeight;
     }
 
     public async Task<PassbookEntryDto?> VerifyAsync(
@@ -75,17 +94,47 @@ public class WeightVerificationService
         if (collection == null)
             return null;
 
+        var existingVerification = await _db.WeightVerifications
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.CollectionId == collectionId, ct);
+
+        if (existingVerification is not null)
+        {
+            if (existingVerification.GrossWeight != input.GrossWeight ||
+                existingVerification.WaterReduction != input.WaterReduction ||
+                existingVerification.BagWeight != input.BagWeight ||
+                existingVerification.OtherReduction != input.OtherReduction)
+            {
+                throw new InvalidOperationException(
+                    "This collection was already verified with different weights.");
+            }
+
+            var existingPassbook = await _db.PassbookEntries
+                .AsNoTracking()
+                .SingleOrDefaultAsync(x => x.CollectionId == collectionId, ct);
+
+            if (existingPassbook is null)
+            {
+                throw new InvalidOperationException(
+                    "The verified collection has no passbook entry and needs recovery.");
+            }
+
+            return new PassbookEntryDto
+            {
+                Id = existingPassbook.Id,
+                CollectionId = existingPassbook.CollectionId,
+                GrossWeight = existingPassbook.GrossWeight,
+                TotalReduction = existingPassbook.TotalReduction,
+                FinalWeight = existingPassbook.FinalWeight,
+                PricePerKg = collection.PricePerKg,
+                TotalAmount = collection.TotalAmount,
+                RecordedAt = existingPassbook.RecordedAt
+            };
+        }
+
         if (collection.Status != CollectionStatus.Pending)
             throw new InvalidOperationException(
                 "Only pending collections can be verified.");
-
-        var alreadyVerified =
-            await _db.WeightVerifications.AnyAsync(
-                x => x.CollectionId == collectionId, ct);
-
-        if (alreadyVerified)
-            throw new InvalidOperationException(
-                "This collection has already been verified.");
 
         FinancialValidation.ValidatePositiveQuantity(
             input.GrossWeight, nameof(input.GrossWeight), 1_000_000m);
@@ -205,6 +254,40 @@ public class WeightVerificationService
             ct);
 
         await transaction.CommitAsync(ct);
+
+        try
+        {
+            if (_notifications is not null)
+            {
+                var collectionDate = collection.CollectedAt
+                    .ToUniversalTime()
+                    .AddHours(5.5)
+                    .ToString(
+                        "dd/MM",
+                        System.Globalization.CultureInfo.InvariantCulture);
+
+                var formattedWeight = finalWeight.ToString(
+                    "0.###",
+                    System.Globalization.CultureInfo.InvariantCulture);
+
+                await _notifications.NotifyAsync(
+                    collection.Farmer.UserId,
+                    "Collection recorded",
+                    $"{collectionDate} · Final weight " +
+                    $"{formattedWeight} kg added to your passbook.",
+                    "Collection",
+                    collection.Id,
+                    ct);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(
+                ex,
+                "Collection {CollectionId} was verified, " +
+                "but farmer notification failed.",
+                collection.Id);
+        }
 
         return new PassbookEntryDto
         {
