@@ -29,6 +29,10 @@ import '../features/authentication/presentation/recovery_codes_screen.dart';
 import '../features/authentication/presentation/recovery_success_screen.dart';
 import '../features/authentication/presentation/change_password_success_screen.dart';
 import '../features/farmer/settlements/farmer_settlements_screen.dart';
+import '../features/collector/collections/record_collection_screen.dart';
+import '../features/collector/sync/sync_status_screen.dart';
+
+import '../features/collector/collection_requests/collection_request_model.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
@@ -231,14 +235,43 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return CollectorShellScaffold(navigationShell: navigationShell);
+          return CollectorShellScaffold(
+            navigationShell: navigationShell,
+            isRecordCollection:
+                state.uri.path == '/collector/record-collection',
+          );
         },
         branches: [
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/collector',
+
                 builder: (context, state) => const CollectorDashboardScreen(),
+
+                routes: [
+                  GoRoute(
+                    path: 'record-collection',
+
+                    redirect: (context, state) {
+                      if (state.extra is! CollectionRequest) {
+                        return '/collector';
+                      }
+
+                      return null;
+                    },
+
+                    builder: (context, state) {
+                      final request = state.extra as CollectionRequest;
+
+                      return RecordCollectionScreen(request: request);
+                    },
+                  ),
+                  GoRoute(
+                    path: 'sync-status',
+                    builder: (context, state) => const SyncStatusScreen(),
+                  ),
+                ],
               ),
             ],
           ),

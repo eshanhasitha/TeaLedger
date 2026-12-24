@@ -1,6 +1,14 @@
 class ApiEndpoints {
   ApiEndpoints._();
 
+  // Collector collection recording.
+  static const String createCollection = '/api/collections';
+
+  static String verifyCollectionWeight(String id) =>
+      '/api/collections/$id/verify-weight';
+
+  static const String syncOfflineCollections = '/api/sync/collections';
+
   static const String login = '/api/Auth/login';
   static const String currentUser = '/api/Auth/me';
   static const String profile = '/api/Profile/me';

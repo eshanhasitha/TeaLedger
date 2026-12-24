@@ -1,6 +1,8 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_providers.dart';
+import '../../../core/sync/sync_service.dart';
 
 import '../collection_requests/collection_request_model.dart';
 import '../collection_requests/collection_request_repository.dart';
@@ -50,7 +52,23 @@ final collectorTodayProvider = FutureProvider.autoDispose<CollectorTodayData>((
     throw StateError('Collector authentication required.');
   }
 
-  final repository = CollectionRequestRepository(ref.watch(apiClientProvider));
+  final repository = CollectionRequestRepository(
+    ref.watch(apiClientProvider),
+    auth.user!.userId,
+  );
+
+  final sync = SyncService(
+    dio: ref.read(apiClientProvider).dio,
+    collectorUserId: auth.user!.userId,
+  );
+  final connectivity = await Connectivity().checkConnectivity();
+  if (connectivity.any((result) => result != ConnectivityResult.none)) {
+    try {
+      await sync.syncPending();
+    } catch (_) {
+      // Offline operations remain persisted for the next dashboard refresh.
+    }
+  }
 
   final requests = await repository.getRequests(todayOnly: true);
 
