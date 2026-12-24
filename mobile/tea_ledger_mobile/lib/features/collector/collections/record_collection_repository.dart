@@ -9,12 +9,23 @@ import '../collection_requests/collection_request_repository.dart';
 import 'collection_weight_input.dart';
 
 class RecordCollectionRepository {
-  RecordCollectionRepository(this._apiClient);
+  RecordCollectionRepository(this._apiClient, this.collectorUserId);
 
   final ApiClient _apiClient;
+  final String collectorUserId;
 
   CollectionRequestRepository get _requests =>
-      CollectionRequestRepository(_apiClient);
+      CollectionRequestRepository(_apiClient, collectorUserId);
+
+  Future<void> ensureAccepted(CollectionRequest request) async {
+    if (request.status == CollectionRequestStatus.pending) {
+      await _requests.decideRequest(requestId: request.id, decision: 'accept');
+      return;
+    }
+    if (request.status != CollectionRequestStatus.accepted) {
+      throw StateError('Only accepted requests can be collected.');
+    }
+  }
 
   Future<CollectionRequest> getLatestRequest(String requestId) async {
     final requests = await _requests.getRequests();

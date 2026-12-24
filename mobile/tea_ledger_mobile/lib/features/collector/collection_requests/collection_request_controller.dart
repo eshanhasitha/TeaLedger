@@ -8,7 +8,8 @@ import 'collection_request_repository.dart';
 
 final collectionRequestRepositoryProvider =
     Provider<CollectionRequestRepository>((ref) {
-      return CollectionRequestRepository(ref.read(apiClientProvider));
+      final userId = ref.read(authControllerProvider).user?.userId ?? '';
+      return CollectionRequestRepository(ref.read(apiClientProvider), userId);
     });
 
 final collectionRequestControllerProvider =

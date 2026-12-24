@@ -29,7 +29,8 @@ import '../features/authentication/presentation/recovery_codes_screen.dart';
 import '../features/authentication/presentation/recovery_success_screen.dart';
 import '../features/authentication/presentation/change_password_success_screen.dart';
 import '../features/farmer/settlements/farmer_settlements_screen.dart';
-import '../features/collector/collection/record_collection_screen.dart';
+import '../features/collector/collections/record_collection_screen.dart';
+import '../features/collector/sync/sync_status_screen.dart';
 
 import '../features/collector/collection_requests/collection_request_model.dart';
 
@@ -265,6 +266,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
                       return RecordCollectionScreen(request: request);
                     },
+                  ),
+                  GoRoute(
+                    path: 'sync-status',
+                    builder: (context, state) => const SyncStatusScreen(),
                   ),
                 ],
               ),

@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 
 import '../../../core/auth/auth_providers.dart';
+import '../../../core/sync/sync_queue.dart';
+import '../../../core/sync/sync_service.dart';
+import '../../../core/sync/pending_operation.dart';
 
 import '../collection_requests/collection_request_model.dart';
 import '../dashboard/collector_today_provider.dart';
@@ -39,9 +45,14 @@ class _RecordCollectionScreenState
 
   bool _saving = false;
   bool _saved = false;
+  bool _loadingSavedOperation = true;
+  PendingCollectionOperation? _savedOperation;
 
   String? _error;
   String? _collectionId;
+  late final SyncQueue _syncQueue;
+  late final SyncService _syncService;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
   CollectionRequest get request => widget.request;
 
@@ -57,12 +68,57 @@ class _RecordCollectionScreenState
     super.initState();
 
     _collectionId = request.collectionId;
+    final apiClient = ref.read(apiClientProvider);
+    final collectorUserId = ref.read(authControllerProvider).user!.userId;
+    _syncQueue = SyncQueue();
+    _syncService = SyncService(
+      dio: apiClient.dio,
+      collectorUserId: collectorUserId,
+      queue: _syncQueue,
+    );
+    unawaited(_loadSavedOperation());
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((
+      states,
+    ) {
+      if (states.any((state) => state != ConnectivityResult.none)) {
+        _syncPendingInBackground();
+      }
+    });
 
     // Do not use estimated quantity as measured gross weight.
     // The collector must enter the actual measured weight.
 
     for (final controller in [_gross, _water, _bag, _other]) {
       controller.addListener(_onWeightChanged);
+    }
+  }
+
+  Future<void> _loadSavedOperation() async {
+    final collectorUserId = ref.read(authControllerProvider).user!.userId;
+    try {
+      final operation = await _syncQueue.forRequest(
+        collectorUserId: collectorUserId,
+        requestId: request.id,
+      );
+      if (!mounted) return;
+      if (operation != null) {
+        _gross.text = operation.grossWeight.toString();
+        _water.text = operation.waterReduction.toString();
+        _bag.text = operation.bagWeight.toString();
+        _other.text = operation.otherReduction.toString();
+        _date = operation.collectedAt.toLocal();
+      }
+      setState(() {
+        _savedOperation = operation;
+        _saved = operation != null;
+        _loadingSavedOperation = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Could not check saved measurements: $error';
+        _loadingSavedOperation = false;
+      });
     }
   }
 
@@ -74,12 +130,42 @@ class _RecordCollectionScreenState
     });
   }
 
+  Future<void> _syncPendingInBackground() async {
+    try {
+      await _syncService.syncPending();
+      if (mounted) {
+        await _loadSavedOperation();
+        ref.invalidate(collectorTodayProvider);
+      }
+    } catch (_) {
+      // Queue entries remain persisted and are retried on the next sync attempt.
+    }
+  }
+
+  Future<void> _retrySavedOperation() async {
+    if (_saving || _savedOperation == null) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await _syncService.syncPending();
+      await _loadSavedOperation();
+      ref.invalidate(collectorTodayProvider);
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Sync failed: $error');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   void dispose() {
     _gross.dispose();
     _water.dispose();
     _bag.dispose();
     _other.dispose();
+    _connectivitySubscription?.cancel();
 
     super.dispose();
   }
@@ -144,7 +230,9 @@ class _RecordCollectionScreenState
       return;
     }
 
-    final repository = RecordCollectionRepository(ref.read(apiClientProvider));
+    final apiClient = ref.read(apiClientProvider);
+    final collectorUserId = ref.read(authControllerProvider).user!.userId;
+    final repository = RecordCollectionRepository(apiClient, collectorUserId);
 
     setState(() {
       _saving = true;
@@ -152,17 +240,44 @@ class _RecordCollectionScreenState
     });
 
     try {
-      _collectionId ??= await repository.createOrResumeCollection(
+      await _syncQueue.enqueue(
+        collectorUserId: collectorUserId,
         requestId: request.id,
         collectedAt: _date,
+        grossWeight: weights.grossWeight,
+        waterReduction: weights.waterReduction,
+        bagWeight: weights.bagWeight,
+        otherReduction: weights.otherReduction,
+        requestNeedsAcceptance:
+            request.status == CollectionRequestStatus.pending,
       );
-
-      await repository.verifyWeight(
-        collectionId: _collectionId!,
-        weights: weights,
-      );
+      final connectivity = await Connectivity().checkConnectivity();
+      final sync = connectivity.any((state) => state != ConnectivityResult.none)
+          ? await _syncService.syncPending()
+          : OfflineSyncResult(
+              synced: 0,
+              pending: (await _syncQueue.pending(collectorUserId)).length,
+            );
 
       if (!mounted) return;
+
+      if (sync.pending > 0) {
+        setState(() {
+          _saved = true;
+          _error = null;
+        });
+        ref.invalidate(collectorTodayProvider);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Measurements saved on this device. Sync will retry when online.',
+            ),
+            backgroundColor: Color(0xFF9A6700),
+          ),
+        );
+        Navigator.of(context).pop(true);
+        return;
+      }
 
       setState(() => _saved = true);
 
@@ -199,13 +314,21 @@ class _RecordCollectionScreenState
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
+    return Material(
       color: background,
       child: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           children: [
+            if (_loadingSavedOperation)
+              const LinearProgressIndicator(minHeight: 2),
+
+            if (_savedOperation != null) ...[
+              _buildSavedOperationNotice(),
+              const SizedBox(height: 12),
+            ],
+
             _buildFarmerCard(),
 
             const SizedBox(height: 12),
@@ -271,6 +394,60 @@ class _RecordCollectionScreenState
             _buildConnectionInformation(),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSavedOperationNotice() {
+    final operation = _savedOperation!;
+    final synced = operation.status == 'synced';
+    final foreground = synced
+        ? const Color(0xFF28683A)
+        : const Color(0xFF725000);
+    final background = synced
+        ? const Color(0xFFE5F4E8)
+        : const Color(0xFFFFF1CC);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            synced ? Icons.cloud_done_outlined : Icons.cloud_upload_outlined,
+            color: foreground,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  synced
+                      ? 'This collection is synced. Saved weights are locked.'
+                      : 'Measurements are saved and locked until sync completes.',
+                  style: TextStyle(color: foreground, fontSize: 12),
+                ),
+                if (!synced && operation.lastError != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    operation.lastError!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: foreground, fontSize: 11),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (!synced)
+            TextButton(
+              onPressed: _saving ? null : _retrySavedOperation,
+              child: Text(_saving ? 'Syncing' : 'Retry'),
+            ),
+        ],
       ),
     );
   }
@@ -355,31 +532,37 @@ class _RecordCollectionScreenState
 
         const SizedBox(height: 6),
 
-        InkWell(
-          onTap: _saving || _collectionId != null ? null : _selectDate,
+        Material(
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(10),
-          child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: _cardDecoration(),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _formatDate(_date),
-                    style: const TextStyle(fontSize: 15),
+          child: InkWell(
+            onTap: _loadingSavedOperation || _saving || _saved
+                ? null
+                : _selectDate,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: _cardDecoration(),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _formatDate(_date),
+                      style: const TextStyle(fontSize: 15),
+                    ),
                   ),
-                ),
 
-                const Text(
-                  'DATE',
-                  style: TextStyle(
-                    color: secondary,
-                    fontSize: 11,
-                    fontFamily: 'monospace',
+                  const Text(
+                    'DATE',
+                    style: TextStyle(
+                      color: secondary,
+                      fontSize: 11,
+                      fontFamily: 'monospace',
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -401,7 +584,7 @@ class _RecordCollectionScreenState
 
         TextFormField(
           controller: controller,
-          enabled: !_saving && !_saved,
+          enabled: !_loadingSavedOperation && !_saving && !_saved,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [
             TextInputFormatter.withFunction((oldValue, newValue) {
@@ -532,7 +715,9 @@ class _RecordCollectionScreenState
     return SizedBox(
       height: 48,
       child: ElevatedButton(
-        onPressed: _saving || _saved ? null : _saveCollection,
+        onPressed: _loadingSavedOperation || _saving || _saved
+            ? null
+            : _saveCollection,
         style: ElevatedButton.styleFrom(
           backgroundColor: navy,
           foregroundColor: Colors.white,
@@ -591,8 +776,8 @@ class _RecordCollectionScreenState
 
         Expanded(
           child: Text(
-            'An internet connection is required to '
-            'save and update the passbook.',
+            'Measurements save on this device and sync when '
+            'a connection is available. Accepted requests are required.',
             style: TextStyle(fontSize: 12, color: secondary),
           ),
         ),

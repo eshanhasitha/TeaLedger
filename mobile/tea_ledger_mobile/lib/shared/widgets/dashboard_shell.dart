@@ -8,6 +8,7 @@ import '../../features/collector/dashboard/collector_dashboard_screen.dart';
 import '../../features/farmer/dashboard/farmer_dashboard_screen.dart';
 import 'dashboard_bottom_nav.dart';
 import 'dashboard_header.dart';
+import 'offline_sync_banner.dart';
 
 class FarmerShellScaffold extends ConsumerWidget {
   const FarmerShellScaffold({
@@ -295,8 +296,12 @@ class CollectorShellScaffold extends ConsumerWidget {
                 onNotifications: () =>
                     _showComingSoon(context, 'Notifications'),
 
+                onSyncStatus: () => context.push('/collector/sync-status'),
+
                 onProfile: () => context.push('/collector/profile'),
               ),
+
+            const OfflineSyncBanner(),
 
             Expanded(child: navigationShell),
           ],
@@ -380,6 +385,12 @@ class CollectorShellScaffold extends ConsumerWidget {
               color: navy,
               size: 23,
             ),
+          ),
+
+          IconButton(
+            tooltip: 'Sync status',
+            onPressed: () => context.push('/collector/sync-status'),
+            icon: const Icon(Icons.sync_rounded, color: navy, size: 22),
           ),
 
           InkWell(

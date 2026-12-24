@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -52,6 +55,25 @@ class _CollectorDashboardScreenState
   static const _border = Color(0xFFE1E5EB);
 
   TodayCollectionFilter _filter = TodayCollectionFilter.pending;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((
+      states,
+    ) {
+      if (states.any((state) => state != ConnectivityResult.none)) {
+        _refresh();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _connectivitySubscription?.cancel();
+    super.dispose();
+  }
 
   Future<void> _refresh() async {
     try {
@@ -161,6 +183,15 @@ class _CollectorDashboardScreenState
 
         const SizedBox(height: 14),
 
+        _buildReviewRequestsButton(
+          data.requests
+              .where(
+                (request) => request.status == CollectionRequestStatus.pending,
+              )
+              .length,
+        ),
+        const SizedBox(height: 14),
+
         _buildTabs(),
 
         const SizedBox(height: 12),
@@ -170,6 +201,26 @@ class _CollectorDashboardScreenState
         else
           ...requests.map(_buildRequestCard),
       ],
+    );
+  }
+
+  Widget _buildReviewRequestsButton(int count) {
+    return OutlinedButton.icon(
+      onPressed: () => context.push('/collector/requests'),
+      icon: const Icon(Icons.assignment_outlined, size: 19),
+      label: Text(
+        count > 0
+            ? 'Review $count request${count == 1 ? '' : 's'} to accept'
+            : 'View all collection requests',
+      ),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: _navy,
+        backgroundColor: Colors.white,
+        side: const BorderSide(color: _border),
+        minimumSize: const Size.fromHeight(44),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+      ),
     );
   }
 
@@ -385,7 +436,7 @@ class _CollectorDashboardScreenState
           const SizedBox(width: 8),
 
           if (request.isPending)
-            _weighButton(request)
+            _requestActionButton(request)
           else
             _statusIndicator(request),
         ],
@@ -393,9 +444,12 @@ class _CollectorDashboardScreenState
     );
   }
 
-  Widget _weighButton(CollectionRequest request) {
+  Widget _requestActionButton(CollectionRequest request) {
+    final needsAcceptance = request.status == CollectionRequestStatus.pending;
     return ElevatedButton(
-      onPressed: () => _openWeighing(request),
+      onPressed: needsAcceptance
+          ? () => context.push('/collector/requests')
+          : () => _openWeighing(request),
       style: ElevatedButton.styleFrom(
         backgroundColor: _navy,
         foregroundColor: Colors.white,
@@ -404,8 +458,8 @@ class _CollectorDashboardScreenState
         padding: const EdgeInsets.symmetric(horizontal: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
-      child: const Text(
-        'Weigh',
+      child: Text(
+        needsAcceptance ? 'Accept' : 'Weigh',
         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
       ),
     );
