@@ -1,17 +1,16 @@
 ﻿
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
 namespace TeaLedger.API.Tests;
 
 public sealed class HealthEndpointTests
-    : IClassFixture<WebApplicationFactory<Program>>
+    : IClassFixture<TestApiFactory>
 {
     private readonly HttpClient _client;
 
     public HealthEndpointTests(
-        WebApplicationFactory<Program> factory)
+        TestApiFactory factory)
     {
         _client = factory.CreateClient();
     }
