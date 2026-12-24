@@ -2,13 +2,10 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using TeaLedger.API.Data.Seeds;
 
 namespace TeaLedger.API.Tests;
 
@@ -50,31 +47,13 @@ public sealed class SettlementAuthorizationApiTests
 }
 
 public sealed class SettlementAuthorizationApiFactory
-    : WebApplicationFactory<Program>
+    : TestApiFactory
 {
-    private readonly string? _previousCorsOrigin;
-
-    public SettlementAuthorizationApiFactory()
-    {
-        _previousCorsOrigin =
-            Environment.GetEnvironmentVariable("Cors__AllowedOrigins__0");
-        Environment.SetEnvironmentVariable(
-            "Cors__AllowedOrigins__0",
-            "http://localhost");
-    }
-
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Testing");
+        base.ConfigureWebHost(builder);
         builder.ConfigureTestServices(services =>
         {
-            var seedHostedService = services.SingleOrDefault(descriptor =>
-                descriptor.ServiceType == typeof(IHostedService) &&
-                descriptor.ImplementationType ==
-                    typeof(DatabaseSeedHostedService));
-            if (seedHostedService is not null)
-                services.Remove(seedHostedService);
-
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = "Test";
@@ -84,17 +63,6 @@ public sealed class SettlementAuthorizationApiFactory
                 "Test",
                 _ => { });
         });
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        base.Dispose(disposing);
-        if (disposing)
-        {
-            Environment.SetEnvironmentVariable(
-                "Cors__AllowedOrigins__0",
-                _previousCorsOrigin);
-        }
     }
 }
 
