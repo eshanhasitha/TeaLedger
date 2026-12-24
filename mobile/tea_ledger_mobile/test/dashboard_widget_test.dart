@@ -76,6 +76,8 @@ void main() {
             ),
           ],
           child: MaterialApp(
+            // The collector dashboard uses Flutter's own Material widgets.
+            // ignore: deprecated_member_use
             localizationsDelegates: [fl.GlobalMaterialLocalizations.delegate],
             supportedLocales: const [Locale('en')],
             home: CollectorDashboardScreen(),

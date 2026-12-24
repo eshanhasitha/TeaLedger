@@ -54,6 +54,7 @@ class _TeaLedgerAppState extends ConsumerState<TeaLedgerApp> {
       localizationsDelegates: [
         // Screens that use Flutter's Material library (such as
         // ChangePasswordScreen) need Flutter's MaterialLocalizations type.
+        // ignore: deprecated_member_use
         flutter_l10n.GlobalMaterialLocalizations.delegate,
         flutter_l10n.GlobalWidgetsLocalizations.delegate,
         ...GlobalMaterialLocalizations.delegates,
