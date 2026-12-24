@@ -19,22 +19,54 @@ public class WeightVerificationController : ControllerBase
         _service = service;
     }
 
-    [Authorize(Policy = AuthorizationPolicies.CollectorOnly)]
+    [Authorize(
+        Policy = AuthorizationPolicies.CollectorOnly)]
     [HttpPost("{id:guid}/verify-weight")]
     public async Task<IActionResult> Verify(
         Guid id,
-        VerifyWeightDto input,
+        [FromBody] VerifyWeightDto input,
         CancellationToken ct)
     {
         var subject = User.FindFirst(
             JwtRegisteredClaimNames.Sub)?.Value;
 
         if (!Guid.TryParse(subject, out var userId))
+        {
             return Unauthorized();
+        }
 
-        var result = await _service.VerifyAsync(
-            userId, id, input, ct);
+        try
+        {
+            var result = await _service.VerifyAsync(
+                userId,
+                id,
+                input,
+                ct);
 
-        return result == null ? NotFound() : Ok(result);
+            return result is null
+                ? NotFound(new
+                {
+                    message = "Collection not found."
+                })
+                : Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new
+            {
+                message = ex.Message
+            });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new
+            {
+                message = ex.Message
+            });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
     }
 }

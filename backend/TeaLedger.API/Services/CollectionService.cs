@@ -110,22 +110,11 @@ public class CollectionService : ICollectionService
         // that collection creation failed.
         try
         {
-            var collectionDate = collection.CollectedAt
-                .ToUniversalTime()
-                .AddHours(5.5)
-                .ToString(
-                    "dd/MM",
-                    System.Globalization.CultureInfo.InvariantCulture);
-
-            var finalWeight = collection.FinalWeight.ToString(
-                "0.##",
-                System.Globalization.CultureInfo.InvariantCulture);
-
             await _notifications.NotifyAsync(
                 request.Farmer.UserId,
-                "Collection recorded",
-                $"{collectionDate} · Final weight " +
-                $"{finalWeight} kg added to your passbook.",
+                "Tea collected",
+                "Your tea has been collected. " +
+                "Weight verification is pending.",
                 "Collection",
                 collection.Id,
                 ct);
@@ -134,7 +123,7 @@ public class CollectionService : ICollectionService
         {
             _logger.LogError(
                 ex,
-                "Collection {CollectionId} was saved, " +
+                "Collection {CollectionId} was created, " +
                 "but farmer notification failed.",
                 collection.Id);
         }
@@ -191,6 +180,29 @@ public class CollectionService : ICollectionService
         }
 
         return result;
+    }
+
+    public async Task<IReadOnlyList<CollectionDto>> PendingVerificationAsync(
+        Guid collectorUserId,
+        CancellationToken ct)
+    {
+        var collector = await _db.Collectors
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.UserId == collectorUserId, ct)
+            ?? throw new UnauthorizedAccessException(
+                "Collector profile not found.");
+
+        var collections = await _db.Collections
+            .AsNoTracking()
+            .Include(x => x.Farmer)
+                .ThenInclude(x => x.User)
+            .Where(x => x.CollectorId == collector.Id &&
+                        x.Status == CollectionStatus.Pending &&
+                        x.WeightVerification == null)
+            .OrderBy(x => x.CollectedAt)
+            .ToListAsync(ct);
+
+        return collections.Select(ToDto).ToList();
     }
 
     public async Task<IReadOnlyList<CollectionDto>> AdminListAsync(DateTime? from, DateTime? to, Guid? farmerId, CancellationToken ct)
