@@ -233,9 +233,14 @@ class CollectorShellScaffold extends ConsumerWidget {
   const CollectorShellScaffold({
     super.key,
     required this.navigationShell,
+    this.isRecordCollection = false,
   });
 
   final StatefulNavigationShell navigationShell;
+
+  final bool isRecordCollection;
+
+  static const navy = Color(0xFF193358);
 
   void _showComingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -245,43 +250,160 @@ class CollectorShellScaffold extends ConsumerWidget {
     );
   }
 
+  String _initials(String fullName) {
+    final names = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((name) => name.isNotEmpty)
+        .toList();
+
+    if (names.isEmpty) return 'C';
+
+    if (names.length == 1) {
+      return names.first[0].toUpperCase();
+    }
+
+    return (names.first[0] + names.last[0]).toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
+
     final fullName = auth.user?.fullName ?? 'Collector';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
+
       body: SafeArea(
         bottom: false,
+
         child: Column(
           children: [
-            DashboardHeader(
-              roleLabel: 'COLLECTOR PORTAL',
-              fullName: fullName,
-              primaryColor: const Color(0xFF193358),
-              avatarBackgroundColor: const Color(0xFFD8E4FC),
-              onNotifications: () =>
-                  _showComingSoon(context, 'Notifications'),
-              onProfile: () => context.push('/collector/profile'),
-            ),
+            if (isRecordCollection)
+              _buildRecordCollectionHeader(context, fullName)
+            else
+              DashboardHeader(
+                roleLabel: 'COLLECTOR PORTAL',
+
+                fullName: fullName,
+
+                primaryColor: navy,
+
+                avatarBackgroundColor: const Color(0xFFD8E4FC),
+
+                onNotifications: () =>
+                    _showComingSoon(context, 'Notifications'),
+
+                onProfile: () => context.push('/collector/profile'),
+              ),
+
             Expanded(child: navigationShell),
           ],
         ),
       ),
+
       bottomNavigationBar: DashboardBottomNav(
         items: CollectorDashboardScreen.navItems,
+
         selectedIndex: navigationShell.currentIndex,
-        activeColor: const Color(0xFF193358),
+
+        activeColor: navy,
+
         inactiveColor: const Color(0xFF8C95A1),
+
         selectedBackgroundColor: const Color(0xFFE8EDF9),
+
         itemRadius: 12,
+
         onTap: (index) {
           navigationShell.goBranch(
             index,
             initialLocation: index == navigationShell.currentIndex,
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildRecordCollectionHeader(BuildContext context, String fullName) {
+    return Container(
+      height: 60,
+
+      padding: const EdgeInsets.only(left: 4, right: 16),
+
+      decoration: const BoxDecoration(
+        color: Colors.white,
+
+        border: Border(bottom: BorderSide(color: Color(0xFFE1E5E9))),
+      ),
+
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/collector');
+              }
+            },
+
+            icon: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: navy,
+              size: 18,
+            ),
+          ),
+
+          Expanded(
+            child: Text(
+              AppStrings.of(context, 'Record Collection'),
+
+              style: const TextStyle(
+                color: navy,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+
+          IconButton(
+            tooltip: 'Notifications',
+
+            onPressed: () => _showComingSoon(context, 'Notifications'),
+
+            icon: const Icon(
+              Icons.notifications_none_rounded,
+              color: navy,
+              size: 23,
+            ),
+          ),
+
+          InkWell(
+            borderRadius: BorderRadius.circular(30),
+
+            onTap: () => context.push('/collector/profile'),
+
+            child: CircleAvatar(
+              radius: 16,
+
+              backgroundColor: const Color(0xFFD8E4FC),
+
+              child: Text(
+                _initials(fullName),
+
+                style: const TextStyle(
+                  color: navy,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
