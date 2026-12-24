@@ -1,3 +1,5 @@
+// This screen still uses Flutter's own Material widgets (see app.dart).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
