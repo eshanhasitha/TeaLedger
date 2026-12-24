@@ -96,10 +96,7 @@ class _CollectorDashboardScreenState
   }
 
   Future<void> _openWeighing(CollectionRequest request) async {
-    // Temporary integration with the existing
-    // collection request management screen.
-    // Replace this route when Weigh Tea is implemented.
-    await context.push('/collector/requests');
+    await context.push('/collector/record-collection', extra: request);
 
     if (mounted) {
       await _refresh();
