@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_localizations/flutter_localizations.dart' as fl;
 
 import 'package:tea_ledger_mobile/features/farmer/dashboard/farmer_dashboard_controller.dart';
 import 'package:tea_ledger_mobile/features/farmer/dashboard/farmer_dashboard_model.dart';
@@ -76,7 +75,7 @@ void main() {
             ),
           ],
           child: MaterialApp(
-            localizationsDelegates: [fl.GlobalMaterialLocalizations.delegate],
+            localizationsDelegates: [GlobalMaterialLocalizations.delegate],
             supportedLocales: const [Locale('en')],
             home: CollectorDashboardScreen(),
           ),
