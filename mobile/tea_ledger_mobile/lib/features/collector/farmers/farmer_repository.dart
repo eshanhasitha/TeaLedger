@@ -34,6 +34,29 @@ class FarmerRepository {
     );
   }
 
+  Future<Farmer> createFarmer({
+    required String userId,
+    required String farmerCode,
+    required String address,
+    required double farmSizeHectares,
+  }) async {
+    final response = await _apiClient.dio.post(
+      ApiEndpoints.collectorFarmers,
+      data: {
+        'userId': userId.trim(),
+        'farmerCode': farmerCode.trim(),
+        'address': address.trim(),
+        'farmSizeHectares': farmSizeHectares,
+      },
+    );
+
+    if (response.data is! Map) {
+      throw const FormatException('Invalid farmer creation response.');
+    }
+
+    return Farmer.fromJson(Map<String, dynamic>.from(response.data as Map));
+  }
+
   Future<Farmer> getFarmerDetails(String farmerId) async {
     final response = await _apiClient.dio.get(
       ApiEndpoints.collectorFarmerDetails(farmerId),
@@ -63,6 +86,9 @@ class FarmerRepository {
           return 'Farmer not found.';
         case 400:
           return 'Invalid farmer search or filter.';
+        case 409:
+          return 'This farmer account or farmer code '
+              'is already registered.';
         case 500:
           return 'Server error. Please try again.';
       }
