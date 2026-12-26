@@ -36,9 +36,6 @@ export const FarmerCreatePage: React.FC = () => {
       .then((list) => {
         if (!ignore) {
           setCollectors(list);
-          if (list.length > 0) {
-            setSelectedCollectorId(list[0].id);
-          }
         }
       })
       .catch(() => {
@@ -344,11 +341,12 @@ export const FarmerCreatePage: React.FC = () => {
             <div className="relative self-stretch px-3.5 py-3 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default focus-within:outline-brand-primary flex justify-between items-center overflow-hidden transition-all">
               <select
                 id="farmer-collector"
+                required
                 value={selectedCollectorId}
                 onChange={(e) => setSelectedCollectorId(e.target.value)}
                 className="w-full appearance-none bg-transparent text-text-primary text-sm sm:text-base font-medium font-['Inter'] border-none outline-none cursor-pointer pr-6 focus:ring-0"
               >
-                <option value="">Unassigned</option>
+                <option value="">Select collector</option>
                 {collectors.map((c) => (
                   <option key={c.id} value={c.id} className="text-slate-900 bg-white">
                     {c.fullName} {c.collectorCode ? `(${c.collectorCode})` : ''}
