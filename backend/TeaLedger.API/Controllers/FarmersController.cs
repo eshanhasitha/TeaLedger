@@ -93,6 +93,32 @@ public class FarmersController : ControllerBase
         }
     }
 
+    [HttpPost("accounts")]
+    public async Task<ActionResult<FarmerResponse>> CreateFarmerAccount(
+        [FromBody] CreateFarmerAccountRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var farmer = await _farmerService.CreateFarmerAccountAsync(
+                request,
+                cancellationToken);
+
+            return CreatedAtAction(
+                nameof(GetFarmer),
+                new { id = farmer.FarmerId },
+                farmer);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     // PUT: /api/admin/farmers/{id}
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<FarmerResponse>> UpdateFarmer(
