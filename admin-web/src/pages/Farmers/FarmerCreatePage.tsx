@@ -110,12 +110,12 @@ export const FarmerCreatePage: React.FC = () => {
     try {
       const created = await farmerService.createFarmer({
         fullName: fullName.trim(),
-        phoneNumber: mobileNumber.trim(),
-        password: password.trim(),
+        phoneNumber: normalizedMobile,
+        password,
         farmerCode: farmerCode.trim(),
         address: address.trim(),
         farmSizeHectares: parsedSize,
-        collectorId: selectedCollectorId || undefined,
+        collectorId: selectedCollectorId,
         status,
       });
 
