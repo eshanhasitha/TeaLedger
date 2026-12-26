@@ -2,16 +2,27 @@ using TeaLedger.API.Data;
 using TeaLedger.API.DTOs.Farmers;
 using TeaLedger.API.Interfaces;
 using TeaLedger.API.Models;
+using Microsoft.EntityFrameworkCore;
+using System.Text.RegularExpressions;
+using Npgsql;
+using TeaLedger.API.Utilities;
 
 namespace TeaLedger.API.Services;
 
 public sealed class FarmerService : IFarmerService
 {
     private readonly IFarmerRepository _repository;
+    private readonly ApplicationDbContext _db;
+    private readonly IPasswordService _passwordService;
 
-    public FarmerService(IFarmerRepository repository)
+    public FarmerService(
+        IFarmerRepository repository,
+        ApplicationDbContext db,
+        IPasswordService passwordService)
     {
         _repository = repository;
+        _db = db;
+        _passwordService = passwordService;
     }
 
     // ---------------- ADMIN OPERATIONS ----------------
@@ -54,6 +65,37 @@ public sealed class FarmerService : IFarmerService
 
         return await CreateCoreAsync(
             request, collectorId, cancellationToken);
+    }
+
+    public async Task<FarmerResponse> CreateFarmerAccountAsync(
+        CreateFarmerAccountRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!request.CollectorId.HasValue ||
+            request.CollectorId.Value == Guid.Empty)
+        {
+            throw new ArgumentException(
+                "Please select a collector.");
+        }
+
+        var collectorId = request.CollectorId.Value;
+        var collectorExists = await _db.Collectors.AnyAsync(
+            x => x.Id == collectorId &&
+                 x.User.IsActive &&
+                 x.User.Role == UserRole.Collector,
+            cancellationToken);
+
+        if (!collectorExists)
+        {
+            throw new ArgumentException(
+                "The selected collector is invalid or inactive.");
+        }
+
+        return await CreateFarmerAccountCoreAsync(
+            request,
+            collectorId,
+            request.IsActive,
+            cancellationToken);
     }
 
     public async Task<FarmerResponse?> UpdateFarmerAsync(
@@ -118,6 +160,34 @@ public sealed class FarmerService : IFarmerService
         // determines ownership; clients cannot assign another collector.
         return await CreateCoreAsync(
             request, collector.Id, cancellationToken);
+    }
+
+    public async Task<FarmerResponse> CreateCollectorFarmerAccountAsync(
+        Guid collectorUserId,
+        CreateFarmerAccountRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var collector = await _db.Collectors
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.UserId == collectorUserId &&
+                     x.User.IsActive &&
+                     x.User.Role == UserRole.Collector,
+                cancellationToken);
+
+        if (collector is null)
+        {
+            throw new UnauthorizedAccessException(
+                "The authenticated collector is invalid or inactive.");
+        }
+
+        // The authenticated collector determines ownership. Ignore any
+        // CollectorId supplied by the client.
+        return await CreateFarmerAccountCoreAsync(
+            request,
+            collector.Id,
+            true,
+            cancellationToken);
     }
 
     public async Task<FarmerResponse?> UpdateCollectorFarmerAsync(
@@ -254,6 +324,127 @@ public sealed class FarmerService : IFarmerService
         return MapToResponse(savedFarmer!);
     }
 
+    private async Task<FarmerResponse> CreateFarmerAccountCoreAsync(
+        CreateFarmerAccountRequest request,
+        Guid collectorId,
+        bool isActive,
+        CancellationToken cancellationToken)
+    {
+        var fullName = request.FullName.Trim();
+        var phoneNumber = NormalizePhoneNumber(request.PhoneNumber);
+        var farmerCode = NormalizeFarmerCode(request.FarmerCode);
+        var address = request.Address.Trim();
+
+        if (fullName.Length < 2 || fullName.Length > 100)
+        {
+            throw new ArgumentException(
+                "Full name must contain 2–100 characters.");
+        }
+
+        if (!Regex.IsMatch(phoneNumber, @"^07[0-9]{8}$"))
+        {
+            throw new ArgumentException(
+                "Enter a valid Sri Lankan mobile number.");
+        }
+
+        if (!_passwordService.IsValidPassword(request.Password))
+        {
+            throw new ArgumentException(
+                "Password must be between 8 and 100 characters.");
+        }
+
+        if (request.Password != request.ConfirmPassword)
+        {
+            throw new ArgumentException("Passwords do not match.");
+        }
+
+        if (farmerCode.Length < 3 || farmerCode.Length > 30)
+        {
+            throw new ArgumentException(
+                "Farmer code must contain 3–30 characters.");
+        }
+
+        if (address.Length < 5 || address.Length > 250)
+        {
+            throw new ArgumentException(
+                "Address must contain 5–250 characters.");
+        }
+
+        if (request.FarmSizeHectares < 0.01m ||
+            request.FarmSizeHectares > 100000m)
+        {
+            throw new ArgumentException(
+                "Enter a valid farm size in hectares.");
+        }
+
+        var phoneExists = await _db.Users.AnyAsync(
+            x => x.PhoneNumber == phoneNumber,
+            cancellationToken);
+
+        if (phoneExists)
+        {
+            throw new InvalidOperationException(
+                "An account with this mobile number already exists.");
+        }
+
+        var farmerCodeExists = await _db.Farmers.AnyAsync(
+            x => x.FarmerCode == farmerCode,
+            cancellationToken);
+
+        if (farmerCodeExists)
+        {
+            throw new InvalidOperationException(
+                "This farmer code is already registered.");
+        }
+
+        var now = DateTime.UtcNow;
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            FullName = fullName,
+            PhoneNumber = phoneNumber,
+            PasswordHash = _passwordService.HashPassword(request.Password),
+            Role = UserRole.Farmer,
+            IsActive = isActive,
+            SecurityStamp = Guid.NewGuid(),
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        var farmer = new Farmer
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            User = user,
+            CollectorId = collectorId,
+            FarmerCode = farmerCode,
+            Address = address,
+            TeaLandSize = request.FarmSizeHectares,
+            IsActive = isActive,
+            CreatedAt = now
+        };
+
+        _db.Users.Add(user);
+        _db.Farmers.Add(farmer);
+
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is PostgresException postgres &&
+                  postgres.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            _db.Entry(farmer).State = EntityState.Detached;
+            _db.Entry(user).State = EntityState.Detached;
+
+            throw new InvalidOperationException(
+                "The mobile number or farmer code is already registered.");
+        }
+
+        return MapToResponse(farmer);
+    }
+
     private async Task<FarmerResponse?> UpdateCoreAsync(
         Guid farmerId,
         Guid? collectorId,
@@ -315,6 +506,16 @@ public sealed class FarmerService : IFarmerService
         return value.Trim()
             .Replace(" ", string.Empty)
             .ToUpperInvariant();
+    }
+
+    private static string NormalizePhoneNumber(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            throw new ArgumentException("Phone number is required.");
+
+        return value.Trim()
+            .Replace(" ", string.Empty)
+            .Replace("-", string.Empty);
     }
 
     private static FarmerResponse MapToResponse(Farmer farmer)
