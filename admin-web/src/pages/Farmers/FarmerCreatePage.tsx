@@ -49,9 +49,10 @@ export const FarmerCreatePage: React.FC = () => {
     };
   }, []);
 
-  const rawDigits = mobileNumber.replace(/\D/g, '');
-  const isMobileValid =
-    rawDigits.length === 10 || (rawDigits.length === 9 && !mobileNumber.startsWith('0'));
+  const normalizedMobile = mobileNumber
+    .replace(/[\s-]/g, '')
+    .replace(/^\+94/, '0');
+  const isMobileValid = /^07[0-9]{8}$/.test(normalizedMobile);
   const showMobileError = isTouched && (!mobileNumber.trim() || !isMobileValid);
 
   const handleSubmit = async (e: React.FormEvent) => {
