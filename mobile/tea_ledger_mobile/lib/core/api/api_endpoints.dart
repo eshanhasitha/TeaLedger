@@ -30,6 +30,7 @@ class ApiEndpoints {
 
   // Collector assigned farmers.
   static const String collectorFarmers = '/api/collector/farmers';
+  static const String collectorFarmerAccounts = '$collectorFarmers/accounts';
 
   static String collectorFarmerDetails(String id) =>
       '/api/collector/farmers/$id';

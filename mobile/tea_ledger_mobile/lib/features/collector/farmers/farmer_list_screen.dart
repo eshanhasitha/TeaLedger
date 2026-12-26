@@ -11,11 +11,20 @@ class FarmerListScreen extends ConsumerStatefulWidget {
   const FarmerListScreen({super.key});
 
   @override
-  ConsumerState<FarmerListScreen> createState() => _FarmerListScreenState();
+  ConsumerState<FarmerListScreen> createState() =>
+      _FarmerListScreenState();
 }
 
-class _FarmerListScreenState extends ConsumerState<FarmerListScreen> {
-  final TextEditingController _searchController = TextEditingController();
+class _FarmerListScreenState
+    extends ConsumerState<FarmerListScreen> {
+  static const _navy = Color(0xFF193358);
+  static const _background = Color(0xFFF5F7FA);
+  static const _secondary = Color(0xFF64748B);
+  static const _border = Color(0xFFE1E5EB);
+  static const _filterBackground = Color(0xFFEDF0F4);
+
+  final _searchController = TextEditingController();
+
   Timer? _searchTimer;
 
   @override
@@ -23,9 +32,14 @@ class _FarmerListScreenState extends ConsumerState<FarmerListScreen> {
     super.initState();
 
     Future.microtask(() {
-      if (mounted) {
-        ref.read(farmerControllerProvider).loadFarmers();
-      }
+      if (!mounted) return;
+
+      final controller =
+          ref.read(farmerControllerProvider);
+
+      _searchController.text = controller.search;
+
+      controller.loadFarmers();
     });
   }
 
@@ -33,380 +47,726 @@ class _FarmerListScreenState extends ConsumerState<FarmerListScreen> {
   void dispose() {
     _searchTimer?.cancel();
     _searchController.dispose();
+
     super.dispose();
   }
 
   void _onSearchChanged(String value) {
+    setState(() {});
+
     _searchTimer?.cancel();
 
-    _searchTimer = Timer(const Duration(milliseconds: 450), () {
-      if (mounted) {
-        ref.read(farmerControllerProvider).searchFarmers(value);
-      }
-    });
+    _searchTimer = Timer(
+      const Duration(milliseconds: 350),
+      () {
+        if (!mounted) return;
+
+        ref
+            .read(farmerControllerProvider)
+            .searchFarmers(value);
+      },
+    );
+  }
+
+  void _clearSearch() {
+    _searchTimer?.cancel();
+
+    _searchController.clear();
+
+    setState(() {});
+
+    ref
+        .read(farmerControllerProvider)
+        .searchFarmers('');
+  }
+
+  Future<void> _refresh() async {
+    _searchTimer?.cancel();
+
+    await ref
+        .read(farmerControllerProvider)
+        .searchFarmers(_searchController.text);
+  }
+
+  String _initials(String fullName) {
+    final names = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((name) => name.isNotEmpty)
+        .toList();
+
+    if (names.isEmpty) return 'F';
+
+    if (names.length == 1) {
+      return String.fromCharCode(
+        names.first.runes.first,
+      ).toUpperCase();
+    }
+
+    return (
+      String.fromCharCode(names.first.runes.first) +
+      String.fromCharCode(names.last.runes.first)
+    ).toUpperCase();
+  }
+
+  String _farmerCode(String code) {
+    if (code.trim().isEmpty) return '—';
+
+    return code.startsWith('#') ? code : '#$code';
+  }
+
+  String _formatPhone(String phone) {
+    final digits = phone.replaceAll(
+      RegExp(r'\D'),
+      '',
+    );
+
+    if (digits.length == 10 &&
+        digits.startsWith('0')) {
+      return '${digits.substring(0, 3)} '
+          '${digits.substring(3, 6)} '
+          '${digits.substring(6)}';
+    }
+
+    return phone.isEmpty ? '—' : phone;
+  }
+
+  Future<void> _openFarmer(Farmer farmer) async {
+    await context.push(
+      '/collector/farmers/${farmer.farmerId}',
+    );
+
+    if (mounted) {
+      await _refresh();
+    }
+  }
+
+  Future<void> _addFarmer() async {
+    final created = await context.push<bool>(
+      '/collector/farmers/add',
+    );
+
+    if (!mounted || created != true) return;
+
+    _searchTimer?.cancel();
+    _searchController.clear();
+
+    setState(() {});
+
+    final controller =
+        ref.read(farmerControllerProvider);
+
+    await controller.searchFarmers('');
+    await controller.filterByStatus(null);
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = ref.watch(farmerControllerProvider);
+    final controller =
+        ref.watch(farmerControllerProvider);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F9F7),
-      appBar: AppBar(
-        title: const Text(
-          'My Farmers',
-          style: TextStyle(fontWeight: FontWeight.w800),
+    return ColoredBox(
+      color: _background,
+
+      child: RefreshIndicator(
+        color: _navy,
+        onRefresh: _refresh,
+
+        child: CustomScrollView(
+          physics:
+              const AlwaysScrollableScrollPhysics(),
+
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                16, 14, 16, 0,
+              ),
+
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    _buildSearch(),
+
+                    const SizedBox(height: 12),
+
+                    _buildFilters(controller),
+
+                    const SizedBox(height: 12),
+                  ],
+                ),
+              ),
+            ),
+
+            if (controller.isLoading)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    vertical: 70,
+                  ),
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: _navy,
+                    ),
+                  ),
+                ),
+              )
+            else if (
+              controller.errorMessage != null &&
+              controller.farmers.isEmpty
+            )
+              SliverToBoxAdapter(
+                child: _buildError(controller),
+              )
+            else if (controller.farmers.isEmpty)
+              SliverToBoxAdapter(
+                child: _buildEmptyState(),
+              )
+            else
+              SliverPadding(
+                padding:
+                    const EdgeInsets.symmetric(
+                  horizontal: 16,
+                ),
+
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final farmer =
+                          controller.farmers[index];
+
+                      return _buildFarmerCard(farmer);
+                    },
+
+                    childCount:
+                        controller.farmers.length,
+                  ),
+                ),
+              ),
+
+            if (!controller.isLoading &&
+                controller.farmers.isNotEmpty)
+              SliverToBoxAdapter(
+                child: _buildPagination(controller),
+              ),
+
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                16, 0, 16, 24,
+              ),
+
+              sliver: SliverToBoxAdapter(
+                child: _buildAddButton(),
+              ),
+            ),
+          ],
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF17231A),
-        elevation: 0,
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: controller.isLoading
-                ? null
-                : () => controller.loadFarmers(),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          _buildHeader(controller),
-          _buildSearch(),
-          _buildFilters(controller),
-          Expanded(child: _buildList(controller)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader(FarmerController controller) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F2E8),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFD6E8D7)),
-      ),
-      child: Row(
-        children: [
-          const CircleAvatar(
-            radius: 23,
-            backgroundColor: Colors.white,
-            child: Icon(
-              Icons.people_outline,
-              color: Color(0xFF28683A),
-              size: 26,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Assigned farmers',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF17231A),
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${controller.totalCount} farmers assigned to you',
-                  style: const TextStyle(
-                    color: Color(0xFF596B5C),
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            '${controller.totalCount}',
-            style: const TextStyle(
-              color: Color(0xFF28683A),
-              fontSize: 25,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ],
       ),
     );
   }
 
   Widget _buildSearch() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+    return SizedBox(
+      height: 46,
+
       child: TextField(
         controller: _searchController,
         onChanged: _onSearchChanged,
+
+        textInputAction: TextInputAction.search,
+
+        onSubmitted: (_) => _refresh(),
+
+        style: const TextStyle(
+          fontSize: 13,
+          color: Color(0xFF17212C),
+        ),
+
         decoration: InputDecoration(
-          hintText: 'Search name, farmer code or phone',
-          prefixIcon: const Icon(Icons.search, color: Color(0xFF758075)),
-          suffixIcon: IconButton(
-            onPressed: () {
-              _searchTimer?.cancel();
-              _searchController.clear();
-              ref.read(farmerControllerProvider).searchFarmers('');
-            },
-            icon: const Icon(Icons.close),
+          hintText: 'Search by name, ID or phone',
+
+          hintStyle: const TextStyle(
+            color: Color(0xFF89919C),
+            fontSize: 13,
           ),
+
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: Color(0xFF89919C),
+          ),
+
+          suffixIcon: _searchController.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: _clearSearch,
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: _secondary,
+                  ),
+                ),
+
           filled: true,
           fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(vertical: 14),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFE1E8E1)),
+
+          contentPadding:
+              const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 10,
           ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFE1E8E1)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFF28683A)),
-          ),
+
+          border: _searchBorder(_border),
+          enabledBorder: _searchBorder(_border),
+          focusedBorder: _searchBorder(_navy),
         ),
       ),
     );
   }
 
-  Widget _buildFilters(FarmerController controller) {
-    final filters = <String, bool?>{
-      'All': null,
-      'Active': true,
-      'Inactive': false,
-    };
+  OutlineInputBorder _searchBorder(Color color) {
+    return OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
 
-    return SizedBox(
-      height: 58,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-        scrollDirection: Axis.horizontal,
-        children: filters.entries.map((entry) {
-          final selected = controller.isActive == entry.value;
-
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(entry.key),
-              selected: selected,
-              onSelected: (_) => ref
-                  .read(farmerControllerProvider)
-                  .filterByStatus(entry.value),
-              selectedColor: const Color(0xFFDCEBDD),
-              labelStyle: TextStyle(
-                color: selected
-                    ? const Color(0xFF28683A)
-                    : const Color(0xFF596B5C),
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-              ),
-            ),
-          );
-        }).toList(),
-      ),
+      borderSide: BorderSide(color: color),
     );
   }
 
-  Widget _buildList(FarmerController controller) {
-    if (controller.isLoading && controller.farmers.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(color: Color(0xFF28683A)),
-      );
-    }
+  Widget _buildFilters(
+    FarmerController controller,
+  ) {
+    return Container(
+      height: 36,
 
-    if (controller.errorMessage != null && controller.farmers.isEmpty) {
-      return _buildError(controller);
-    }
+      padding: const EdgeInsets.all(3),
 
-    if (controller.farmers.isEmpty) {
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(30),
-        children: const [
-          SizedBox(height: 70),
-          Icon(Icons.people_outline, size: 52, color: Color(0xFF91A091)),
-          SizedBox(height: 12),
-          Text(
-            'No farmers found',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF17231A),
-            ),
+      decoration: BoxDecoration(
+        color: _filterBackground,
+        borderRadius: BorderRadius.circular(10),
+      ),
+
+      child: Row(
+        children: [
+          _filterTab(
+            label: 'All',
+            value: null,
+            controller: controller,
           ),
-          SizedBox(height: 6),
-          Text(
-            'Assigned farmers will appear here.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF758075)),
+
+          _filterTab(
+            label: 'Active',
+            value: true,
+            controller: controller,
+          ),
+
+          _filterTab(
+            label: 'Inactive',
+            value: false,
+            controller: controller,
           ),
         ],
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: () => controller.loadFarmers(),
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount:
-            controller.farmers.length +
-            (controller.isLoadingMore ? 1 : 0) +
-            (controller.page < controller.totalPages ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index < controller.farmers.length) {
-            return _buildFarmerCard(controller.farmers[index]);
-          }
-
-          if (controller.isLoadingMore) {
-            return const Padding(
-              padding: EdgeInsets.all(18),
-              child: Center(child: CircularProgressIndicator()),
-            );
-          }
-
-          return Padding(
-            padding: const EdgeInsets.all(12),
-            child: Center(
-              child: OutlinedButton(
-                onPressed: controller.loadMore,
-                child: const Text('Load more farmers'),
-              ),
-            ),
-          );
-        },
       ),
     );
   }
 
-  Widget _buildError(FarmerController controller) {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(24),
-      children: [
-        const SizedBox(height: 70),
-        const Icon(
-          Icons.cloud_off_outlined,
-          size: 48,
-          color: Color(0xFFB42318),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          controller.errorMessage ?? 'Unable to load farmers.',
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 12),
-        Center(
-          child: OutlinedButton.icon(
-            onPressed: () => controller.loadFarmers(),
-            icon: const Icon(Icons.refresh),
-            label: const Text('Try again'),
+  Widget _filterTab({
+    required String label,
+    required bool? value,
+    required FarmerController controller,
+  }) {
+    final selected = controller.isActive == value;
+
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+
+        child: Material(
+          color: selected
+              ? Colors.white
+              : Colors.transparent,
+
+          borderRadius: BorderRadius.circular(8),
+
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+
+            onTap: () {
+              controller.filterByStatus(value);
+            },
+
+            child: Center(
+              child: Text(
+                label,
+
+                style: TextStyle(
+                  color: selected
+                      ? _navy
+                      : _secondary,
+
+                  fontSize: 12,
+
+                  fontWeight: selected
+                      ? FontWeight.w600
+                      : FontWeight.w400,
+                ),
+              ),
+            ),
           ),
         ),
-      ],
+      ),
     );
   }
 
   Widget _buildFarmerCard(Farmer farmer) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 11),
-      color: Colors.white,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFE8EDE8)),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+
+      decoration: BoxDecoration(
+        color: Colors.white,
+
+        borderRadius: BorderRadius.circular(12),
+
+        border: Border.all(color: _border),
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => context.push('/collector/farmers/${farmer.farmerId}'),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: const Color(0xFFE8F2E8),
-                child: Text(
-                  farmer.fullName.isEmpty
-                      ? '?'
-                      : farmer.fullName[0].toUpperCase(),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF28683A),
+
+      child: Material(
+        color: Colors.transparent,
+
+        borderRadius: BorderRadius.circular(12),
+
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+
+          onTap: () => _openFarmer(farmer),
+
+          child: Container(
+            constraints: const BoxConstraints(
+              minHeight: 64,
+            ),
+
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 11,
+            ),
+
+            child: Row(
+              children: [
+                _buildAvatar(farmer),
+
+                const SizedBox(width: 12),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
+
+                    children: [
+                      Text(
+                        farmer.fullName.isEmpty
+                            ? 'Farmer'
+                            : farmer.fullName,
+
+                        maxLines: 1,
+
+                        overflow:
+                            TextOverflow.ellipsis,
+
+                        style: const TextStyle(
+                          color: Color(0xFF17212C),
+                          fontSize: 14,
+                          fontWeight:
+                              FontWeight.w600,
+                        ),
+                      ),
+
+                      const SizedBox(height: 4),
+
+                      Text(
+                        '${_farmerCode(farmer.farmerCode)}'
+                        ' · '
+                        '${_formatPhone(farmer.phoneNumber)}',
+
+                        maxLines: 2,
+
+                        overflow:
+                            TextOverflow.ellipsis,
+
+                        style: const TextStyle(
+                          color: _secondary,
+                          fontSize: 10.5,
+                          fontFamily: 'monospace',
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      farmer.fullName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14,
-                        color: Color(0xFF17231A),
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      farmer.farmerCode,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF758075),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      farmer.phoneNumber,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF596B5C),
-                      ),
-                    ),
-                  ],
+
+                const SizedBox(width: 8),
+
+                _buildStatusBadge(farmer.isActive),
+
+                const SizedBox(width: 8),
+
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Color(0xFF89919C),
+                  size: 20,
                 ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  _statusBadge(farmer.isActive),
-                  const SizedBox(height: 8),
-                  const Icon(Icons.chevron_right, color: Color(0xFF899389)),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _statusBadge(bool active) {
+  Widget _buildAvatar(Farmer farmer) {
+    return CircleAvatar(
+      radius: 20,
+
+      backgroundColor: farmer.isActive
+          ? const Color(0xFFD8E4FC)
+          : const Color(0xFFEDF0F4),
+
+      child: Text(
+        _initials(farmer.fullName),
+
+        style: TextStyle(
+          color: farmer.isActive
+              ? _navy
+              : _secondary,
+
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusBadge(bool active) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 9,
+        vertical: 3,
+      ),
+
       decoration: BoxDecoration(
-        color: active ? const Color(0xFFE8F5E9) : const Color(0xFFFDECEA),
+        color: active
+            ? const Color(0xFFDCF2E7)
+            : const Color(0xFFEDF0F4),
+
         borderRadius: BorderRadius.circular(20),
       ),
+
       child: Text(
         active ? 'Active' : 'Inactive',
+
         style: TextStyle(
+          color: active
+              ? const Color(0xFF19764C)
+              : const Color(0xFF64748B),
+
           fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: active ? const Color(0xFF28683A) : const Color(0xFFB42318),
+          fontWeight: FontWeight.w500,
         ),
+      ),
+    );
+  }
+
+  Widget _buildAddButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+
+      child: ElevatedButton.icon(
+        onPressed: _addFarmer,
+
+        icon: const Icon(
+          Icons.add_rounded,
+          size: 21,
+        ),
+
+        label: const Text(
+          'Add farmer',
+
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+
+        style: ElevatedButton.styleFrom(
+          backgroundColor: _navy,
+          foregroundColor: Colors.white,
+
+          elevation: 0,
+
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPagination(
+    FarmerController controller,
+  ) {
+    if (controller.isLoadingMore) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+
+        child: Center(
+          child: CircularProgressIndicator(
+            color: _navy,
+          ),
+        ),
+      );
+    }
+
+    if (controller.page >= controller.totalPages &&
+        controller.errorMessage == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        16, 0, 16, 12,
+      ),
+
+      child: Column(
+        children: [
+          if (controller.errorMessage != null)
+            Padding(
+              padding: const EdgeInsets.only(
+                bottom: 8,
+              ),
+
+              child: Text(
+                controller.errorMessage!,
+
+                style: const TextStyle(
+                  color: Color(0xFFB42318),
+                  fontSize: 12,
+                ),
+              ),
+            ),
+
+          if (controller.page < controller.totalPages)
+            OutlinedButton(
+              onPressed: controller.loadMore,
+
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _navy,
+              ),
+
+              child: const Text(
+                'Load more farmers',
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(
+        24, 48, 24, 40,
+      ),
+
+      child: Column(
+        children: [
+          Icon(
+            Icons.people_outline_rounded,
+            size: 48,
+            color: Color(0xFF94A3B8),
+          ),
+
+          SizedBox(height: 12),
+
+          Text(
+            'No farmers found',
+
+            style: TextStyle(
+              color: _navy,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+
+          SizedBox(height: 6),
+
+          Text(
+            'Try another search or filter, '
+            'or add a farmer.',
+
+            textAlign: TextAlign.center,
+
+            style: TextStyle(
+              color: _secondary,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildError(
+    FarmerController controller,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        24, 40, 24, 32,
+      ),
+
+      child: Column(
+        children: [
+          const Icon(
+            Icons.cloud_off_outlined,
+            size: 44,
+            color: _secondary,
+          ),
+
+          const SizedBox(height: 12),
+
+          const Text(
+            'Unable to load farmers',
+
+            style: TextStyle(
+              color: _navy,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          Text(
+            controller.errorMessage ??
+                'Check your internet connection.',
+
+            textAlign: TextAlign.center,
+
+            style: const TextStyle(
+              color: _secondary,
+              fontSize: 12,
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          OutlinedButton.icon(
+            onPressed: _refresh,
+
+            icon: const Icon(Icons.refresh),
+
+            label: const Text('Try again'),
+          ),
+        ],
       ),
     );
   }

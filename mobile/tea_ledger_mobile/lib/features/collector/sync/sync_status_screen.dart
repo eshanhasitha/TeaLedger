@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,13 +23,21 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
   bool _loading = true;
   bool _syncing = false;
   String? _message;
+  StreamSubscription<void>? _queueSubscription;
 
   String get _userId => ref.read(authControllerProvider).user!.userId;
 
   @override
   void initState() {
     super.initState();
+    _queueSubscription = SyncQueue.changes.listen((_) => _load());
     _load();
+  }
+
+  @override
+  void dispose() {
+    _queueSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {

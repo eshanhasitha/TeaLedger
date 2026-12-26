@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:async';
 
 import 'package:sqflite/sqflite.dart';
 
@@ -7,6 +8,13 @@ import '../database/local_database.dart';
 import 'pending_operation.dart';
 
 class SyncQueue {
+  static final StreamController<void> _changes =
+      StreamController<void>.broadcast();
+
+  static Stream<void> get changes => _changes.stream;
+
+  static void notifyChanged() => _changes.add(null);
+
   SyncQueue({LocalDatabase? database})
     : _local = database ?? LocalDatabase.instance;
 
@@ -64,6 +72,7 @@ class SyncQueue {
       },
       conflictAlgorithm: ConflictAlgorithm.abort,
     );
+    notifyChanged();
     return operation;
   }
 
@@ -78,6 +87,16 @@ class SyncQueue {
       orderBy: 'createdAt ASC',
     );
     return rows.map(PendingCollectionOperation.fromRow).toList();
+  }
+
+  Future<int> pendingCount(String collectorUserId) async {
+    final db = await _local.database;
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) AS count FROM ${DatabaseTables.pendingCollectionOperations} '
+      'WHERE collectorUserId = ? AND status != ?',
+      [collectorUserId, 'synced'],
+    );
+    return (rows.first['count'] as num?)?.toInt() ?? 0;
   }
 
   Future<List<PendingCollectionOperation>> all(String collectorUserId) async {
@@ -116,6 +135,7 @@ class SyncQueue {
       'WHERE clientOperationId = ?',
       [error.toString(), operationId],
     );
+    notifyChanged();
   }
 
   Future<void> remove(String operationId) async {
@@ -125,6 +145,7 @@ class SyncQueue {
       where: 'clientOperationId = ?',
       whereArgs: [operationId],
     );
+    notifyChanged();
   }
 
   Future<void> markSynced(String operationId) async {
@@ -139,6 +160,7 @@ class SyncQueue {
       where: 'clientOperationId = ?',
       whereArgs: [operationId],
     );
+    notifyChanged();
   }
 
   String _newGuid() {

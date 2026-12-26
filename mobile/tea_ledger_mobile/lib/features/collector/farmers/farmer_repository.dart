@@ -34,6 +34,35 @@ class FarmerRepository {
     );
   }
 
+  Future<Farmer> createFarmer({
+    required String fullName,
+    required String phoneNumber,
+    required String password,
+    required String confirmPassword,
+    required String farmerCode,
+    required String address,
+    required double farmSizeHectares,
+  }) async {
+    final response = await _apiClient.dio.post(
+      ApiEndpoints.collectorFarmerAccounts,
+      data: {
+        'fullName': fullName.trim(),
+        'phoneNumber': phoneNumber.trim(),
+        'password': password,
+        'confirmPassword': confirmPassword,
+        'farmerCode': farmerCode.trim(),
+        'address': address.trim(),
+        'farmSizeHectares': farmSizeHectares,
+      },
+    );
+
+    if (response.data is! Map) {
+      throw const FormatException('Invalid farmer account creation response.');
+    }
+
+    return Farmer.fromJson(Map<String, dynamic>.from(response.data as Map));
+  }
+
   Future<Farmer> getFarmerDetails(String farmerId) async {
     final response = await _apiClient.dio.get(
       ApiEndpoints.collectorFarmerDetails(farmerId),
@@ -50,26 +79,51 @@ class FarmerRepository {
     if (error is DioException) {
       final data = error.response?.data;
 
-      if (data is Map && data['message'] != null) {
-        return data['message'].toString();
+      if (data is Map) {
+        final errors = data['errors'];
+
+        if (errors is Map) {
+          final messages = <String>[];
+
+          for (final value in errors.values) {
+            if (value is List) {
+              messages.addAll(value.map((item) => item.toString()));
+            }
+          }
+
+          if (messages.isNotEmpty) {
+            return messages.join('\n');
+          }
+        }
+
+        final message = data['message'];
+
+        if (message is String && message.trim().isNotEmpty) {
+          return message;
+        }
       }
 
       switch (error.response?.statusCode) {
+        case 400:
+          return 'Please check the entered farmer information.';
         case 401:
           return 'Your session has expired. Please log in again.';
         case 403:
-          return 'You cannot access these farmers.';
+          return 'You do not have permission to perform this action.';
         case 404:
-          return 'Farmer not found.';
-        case 400:
-          return 'Invalid farmer search or filter.';
+          return 'The requested resource was not found.';
+        case 409:
+          return 'This mobile number or farmer code is already registered.';
         case 500:
           return 'Server error. Please try again.';
       }
 
       if (error.type == DioExceptionType.connectionError ||
-          error.type == DioExceptionType.connectionTimeout) {
-        return 'Cannot connect to TeaLedger. Check your internet connection.';
+          error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.sendTimeout) {
+        return 'Cannot connect to TeaLedger. '
+            'Check your internet connection.';
       }
     }
 
