@@ -90,6 +90,14 @@ export const FarmerCreatePage: React.FC = () => {
       return;
     }
 
+    if (!selectedCollectorId) {
+      setErrorMessage(
+        'Please select a collector for this farmer.'
+      );
+
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
