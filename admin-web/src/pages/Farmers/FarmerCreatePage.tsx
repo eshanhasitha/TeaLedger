@@ -17,6 +17,7 @@ export const FarmerCreatePage: React.FC = () => {
   const [fullName, setFullName] = useState<string>('');
   const [mobileNumber, setMobileNumber] = useState<string>('');
   const [password, setPassword] = useState<string>('');
+  const [confirmPassword, setConfirmPassword] = useState<string>('');
   const [farmerCode, setFarmerCode] = useState<string>('');
   const [address, setAddress] = useState<string>('');
   const [farmSizeHectares, setFarmSizeHectares] = useState<string>('1.5');
@@ -72,6 +73,11 @@ export const FarmerCreatePage: React.FC = () => {
 
     if (password.trim().length < 8) {
       setErrorMessage('Account password must be at least 8 characters.');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setErrorMessage('Passwords do not match.');
       return;
     }
 
@@ -258,6 +264,28 @@ export const FarmerCreatePage: React.FC = () => {
               />
             </div>
           </div>
+        </div>
+
+        <div className="flex-1 w-full flex flex-col gap-1.5">
+          <label
+            htmlFor="confirm-password"
+            className="text-text-secondary text-xs font-medium"
+          >
+            Confirm password *
+          </label>
+
+          <input
+            id="confirm-password"
+            type="password"
+            required
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Re-enter account password"
+            className="w-full px-3.5 py-3 rounded-xl
+                       bg-surface-card border border-border-default
+                       text-text-primary outline-none"
+          />
         </div>
 
         {/* Row 3: Address / Area & Farm size */}
