@@ -17,6 +17,7 @@ export const FarmerCreatePage: React.FC = () => {
   const [fullName, setFullName] = useState<string>('');
   const [mobileNumber, setMobileNumber] = useState<string>('');
   const [password, setPassword] = useState<string>('');
+  const [confirmPassword, setConfirmPassword] = useState<string>('');
   const [farmerCode, setFarmerCode] = useState<string>('');
   const [address, setAddress] = useState<string>('');
   const [farmSizeHectares, setFarmSizeHectares] = useState<string>('1.5');
@@ -35,9 +36,6 @@ export const FarmerCreatePage: React.FC = () => {
       .then((list) => {
         if (!ignore) {
           setCollectors(list);
-          if (list.length > 0) {
-            setSelectedCollectorId(list[0].id);
-          }
         }
       })
       .catch(() => {
@@ -49,9 +47,10 @@ export const FarmerCreatePage: React.FC = () => {
     };
   }, []);
 
-  const rawDigits = mobileNumber.replace(/\D/g, '');
-  const isMobileValid =
-    rawDigits.length === 10 || (rawDigits.length === 9 && !mobileNumber.startsWith('0'));
+  const normalizedMobile = mobileNumber
+    .replace(/[\s-]/g, '')
+    .replace(/^\+94/, '0');
+  const isMobileValid = /^07[0-9]{8}$/.test(normalizedMobile);
   const showMobileError = isTouched && (!mobileNumber.trim() || !isMobileValid);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -74,6 +73,11 @@ export const FarmerCreatePage: React.FC = () => {
       return;
     }
 
+    if (password !== confirmPassword) {
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+
     if (farmerCode.trim().length < 3) {
       setErrorMessage('Farmer code must be at least 3 characters (e.g. TR-1001).');
       return;
@@ -90,17 +94,25 @@ export const FarmerCreatePage: React.FC = () => {
       return;
     }
 
+    if (!selectedCollectorId) {
+      setErrorMessage(
+        'Please select a collector for this farmer.'
+      );
+
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
       const created = await farmerService.createFarmer({
         fullName: fullName.trim(),
-        phoneNumber: mobileNumber.trim(),
-        password: password.trim(),
+        phoneNumber: normalizedMobile,
+        password,
         farmerCode: farmerCode.trim(),
         address: address.trim(),
         farmSizeHectares: parsedSize,
-        collectorId: selectedCollectorId || undefined,
+        collectorId: selectedCollectorId,
         status,
       });
 
@@ -251,6 +263,28 @@ export const FarmerCreatePage: React.FC = () => {
           </div>
         </div>
 
+        <div className="flex-1 w-full flex flex-col gap-1.5">
+          <label
+            htmlFor="confirm-password"
+            className="text-text-secondary text-xs font-medium"
+          >
+            Confirm password *
+          </label>
+
+          <input
+            id="confirm-password"
+            type="password"
+            required
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Re-enter account password"
+            className="w-full px-3.5 py-3 rounded-xl
+                       bg-surface-card border border-border-default
+                       text-text-primary outline-none"
+          />
+        </div>
+
         {/* Row 3: Address / Area & Farm size */}
         <div className="self-stretch flex flex-col sm:flex-row justify-start items-start gap-5 overflow-hidden">
           <div className="flex-1 w-full flex flex-col justify-start items-start gap-1.5 overflow-hidden">
@@ -307,11 +341,12 @@ export const FarmerCreatePage: React.FC = () => {
             <div className="relative self-stretch px-3.5 py-3 bg-surface-card rounded-xl outline outline-1 outline-offset-[-1px] outline-border-default focus-within:outline-brand-primary flex justify-between items-center overflow-hidden transition-all">
               <select
                 id="farmer-collector"
+                required
                 value={selectedCollectorId}
                 onChange={(e) => setSelectedCollectorId(e.target.value)}
                 className="w-full appearance-none bg-transparent text-text-primary text-sm sm:text-base font-medium font-['Inter'] border-none outline-none cursor-pointer pr-6 focus:ring-0"
               >
-                <option value="">Unassigned</option>
+                <option value="">Select collector</option>
                 {collectors.map((c) => (
                   <option key={c.id} value={c.id} className="text-slate-900 bg-white">
                     {c.fullName} {c.collectorCode ? `(${c.collectorCode})` : ''}
