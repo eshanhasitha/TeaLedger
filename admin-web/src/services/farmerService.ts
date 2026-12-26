@@ -9,14 +9,6 @@ import type {
   FarmerStatus,
 } from '../types/farmer.types';
 
-interface RegisterUserResponse {
-  userId: string;
-  fullName: string;
-  phoneNumber: string;
-  role: string;
-  isActive: boolean;
-}
-
 function mapDtoToFarmer(dto: BackendFarmerDto): Farmer {
   return {
     id: dto.farmerId,
@@ -72,41 +64,31 @@ export const farmerService = {
     return mapDtoToFarmer(dto);
   },
 
-  /**
-   * Enrolls a new farmer.
-   * Registers the user account via POST /api/auth/register if userId is not provided,
-   * then creates the farmer profile via POST /api/admin/farmers.
-   */
   async createFarmer(payload: CreateFarmerPayload): Promise<Farmer> {
-    let targetUserId = payload.userId;
+    const password = payload.password;
 
-    if (!targetUserId) {
-      const password = payload.password?.trim() || 'TeaLedger@123';
-      const registered = await apiClient.post<RegisterUserResponse>(
-        '/auth/register',
-        {
-          fullName: payload.fullName.trim(),
-          phoneNumber: payload.phoneNumber.replace(/[\s-]/g, '').trim(),
-          password,
-          confirmPassword: password,
-        },
-        { requiresAuth: false }
-      );
-      targetUserId = registered.userId;
+    if (!password || password.length < 8) {
+      throw new Error('Account password must be at least 8 characters.');
     }
 
-    const dto = await apiClient.post<BackendFarmerDto>('/admin/farmers', {
-      userId: targetUserId,
-      farmerCode: payload.farmerCode.trim(),
-      address: payload.address.trim(),
-      farmSizeHectares: Number(payload.farmSizeHectares) || 1.0,
-      collectorId: payload.collectorId || null,
-    });
-
-    if (payload.status === 'Inactive' && dto.farmerId) {
-      await apiClient.patch(`/admin/farmers/${dto.farmerId}/status`, { isActive: false });
-      return mapDtoToFarmer({ ...dto, isActive: false });
+    if (!payload.collectorId) {
+      throw new Error('Please select a collector.');
     }
+
+    const dto = await apiClient.post<BackendFarmerDto>(
+      '/admin/farmers/accounts',
+      {
+        fullName: payload.fullName.trim(),
+        phoneNumber: payload.phoneNumber.replace(/[\s-]/g, '').trim(),
+        password,
+        confirmPassword: password,
+        farmerCode: payload.farmerCode.trim(),
+        address: payload.address.trim(),
+        farmSizeHectares: Number(payload.farmSizeHectares),
+        collectorId: payload.collectorId,
+        isActive: payload.status !== 'Inactive',
+      }
+    );
 
     return mapDtoToFarmer(dto);
   },
