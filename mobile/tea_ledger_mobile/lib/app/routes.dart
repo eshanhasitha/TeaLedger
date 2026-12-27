@@ -16,7 +16,6 @@ import '../features/authentication/presentation/change_password_screen.dart';
 import '../features/collector/collection_requests/collection_request_screen.dart';
 import '../features/collector/farmers/farmer_list_screen.dart';
 import '../features/collector/farmers/farmer_details_screen.dart';
-import '../features/collector/farmers/add_farmer_screen.dart';
 import '../features/farmer/passbook/farmer_passbook_screen.dart';
 import '../features/farmer/notifications/farmer_notifications_screen.dart';
 import '../features/farmer/my_requests/farmer_my_requests_screen.dart';
@@ -30,37 +29,12 @@ import '../features/authentication/presentation/recovery_codes_screen.dart';
 import '../features/authentication/presentation/recovery_success_screen.dart';
 import '../features/authentication/presentation/change_password_success_screen.dart';
 import '../features/farmer/settlements/farmer_settlements_screen.dart';
-<<<<<<< HEAD
-<<<<<<< HEAD
-import '../features/collector/collections/record_collection_screen.dart';
-import '../features/collector/sync/sync_status_screen.dart';
-import '../features/collector/finance/collector_finance_screen.dart';
-=======
-<<<<<<< Updated upstream
-=======
-import '../features/collector/collections/record_collection_screen.dart';
-import '../features/collector/sync/sync_status_screen.dart';
-=======
->>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
 import '../features/collector/settlement/tea_price/monthly_tea_price_screen.dart';
->>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
 
-<<<<<<< HEAD
-import '../features/collector/collection_requests/collection_request_model.dart';
-
-final _rootNavigatorKey = GlobalKey<NavigatorState>();
-<<<<<<< HEAD
-=======
->>>>>>> Stashed changes
->>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
-
-=======
->>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
 
   return GoRouter(
-    navigatorKey: _rootNavigatorKey,
     initialLocation: '/splash',
     refreshListenable: auth,
     redirect: (context, state) {
@@ -258,64 +232,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-<<<<<<< Updated upstream
-          return CollectorShellScaffold(navigationShell: navigationShell);
-=======
->>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
-          return CollectorShellScaffold(
-            navigationShell: navigationShell,
-            isRecordCollection:
-                state.uri.path == '/collector/record-collection',
-<<<<<<< HEAD
-          );
-=======
-            isMonthlyTeaPrice:
-                state.uri.path == '/collector/settlement/tea-price',
-          );
->>>>>>> Stashed changes
->>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
-=======
           return CollectorShellScaffold(
             navigationShell: navigationShell,
             isMonthlyTeaPrice:
                 state.uri.path == '/collector/settlement/tea-price',
           );
->>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
         },
         branches: [
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/collector',
-
                 builder: (context, state) => const CollectorDashboardScreen(),
-
-                routes: [
-                  GoRoute(
-                    path: 'record-collection',
-
-                    redirect: (context, state) {
-                      if (state.extra is! CollectionRequest) {
-                        return '/collector';
-                      }
-
-                      return null;
-                    },
-
-                    builder: (context, state) {
-                      final request = state.extra as CollectionRequest;
-
-                      return RecordCollectionScreen(request: request);
-                    },
-                  ),
-                  GoRoute(
-                    path: 'sync-status',
-                    builder: (context, state) => const SyncStatusScreen(),
-                  ),
-                ],
               ),
             ],
           ),
@@ -323,21 +251,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/collector/farmers',
-
                 builder: (context, state) => const FarmerListScreen(),
-
                 routes: [
                   GoRoute(
-                    path: 'add',
-
-                    parentNavigatorKey: _rootNavigatorKey,
-
-                    builder: (context, state) => const AddFarmerScreen(),
-                  ),
-
-                  GoRoute(
                     path: ':farmerId',
-
                     builder: (context, state) {
                       final farmerId = state.pathParameters['farmerId']!;
 
@@ -352,7 +269,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/collector/finance',
-                builder: (context, state) => const CollectorFinanceScreen(),
+                builder: (context, state) =>
+                    const DashboardSectionPlaceholder(title: 'Finance'),
               ),
             ],
           ),

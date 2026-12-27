@@ -8,7 +8,6 @@ import '../../features/collector/dashboard/collector_dashboard_screen.dart';
 import '../../features/farmer/dashboard/farmer_dashboard_screen.dart';
 import 'dashboard_bottom_nav.dart';
 import 'dashboard_header.dart';
-import 'offline_sync_banner.dart';
 
 class FarmerShellScaffold extends ConsumerWidget {
   const FarmerShellScaffold({
@@ -234,43 +233,15 @@ class CollectorShellScaffold extends ConsumerWidget {
   const CollectorShellScaffold({
     super.key,
     required this.navigationShell,
-<<<<<<< HEAD
-<<<<<<< HEAD
-    this.isRecordCollection = false,
-=======
-<<<<<<< Updated upstream
-=======
-    this.isRecordCollection = false,
     this.isMonthlyTeaPrice = false,
->>>>>>> Stashed changes
->>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
-=======
-    this.isMonthlyTeaPrice = false,
->>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
   });
 
   final StatefulNavigationShell navigationShell;
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-  final bool isRecordCollection;
-
-  static const navy = Color(0xFF193358);
-
-=======
-<<<<<<< Updated upstream
-=======
-  final bool isRecordCollection;
-=======
->>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
   final bool isMonthlyTeaPrice;
 
   static const navy = Color(0xFF193358);
 
-<<<<<<< HEAD
->>>>>>> Stashed changes
->>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
-=======
   String _initials(String fullName) {
     final names = fullName
         .trim()
@@ -282,7 +253,6 @@ class CollectorShellScaffold extends ConsumerWidget {
     return '${names.first[0]}${names.last[0]}'.toUpperCase();
   }
 
->>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
   void _showComingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -291,58 +261,19 @@ class CollectorShellScaffold extends ConsumerWidget {
     );
   }
 
-  String _initials(String fullName) {
-    final names = fullName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((name) => name.isNotEmpty)
-        .toList();
-
-    if (names.isEmpty) return 'C';
-
-    if (names.length == 1) {
-      return names.first[0].toUpperCase();
-    }
-
-    return (names.first[0] + names.last[0]).toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
-
     final fullName = auth.user?.fullName ?? 'Collector';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
-
       body: SafeArea(
         bottom: false,
-
         child: Column(
           children: [
-<<<<<<< HEAD
-<<<<<<< HEAD
-            if (isRecordCollection)
-=======
-<<<<<<< Updated upstream
-            DashboardHeader(
-              roleLabel: 'COLLECTOR PORTAL',
-              fullName: fullName,
-              primaryColor: const Color(0xFF193358),
-              avatarBackgroundColor: const Color(0xFFD8E4FC),
-              onNotifications: () =>
-                  _showComingSoon(context, 'Notifications'),
-              onProfile: () => context.push('/collector/profile'),
-            ),
-=======
-            if (isRecordCollection || isMonthlyTeaPrice)
->>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
-              _buildRecordCollectionHeader(context, fullName)
-=======
             if (isMonthlyTeaPrice)
               _buildMonthlyTeaPriceHeader(context, fullName)
->>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
             else
               DashboardHeader(
                 roleLabel: 'COLLECTOR PORTAL',
@@ -359,33 +290,17 @@ class CollectorShellScaffold extends ConsumerWidget {
                 onProfile: () => context.push('/collector/profile'),
               ),
 
-<<<<<<< HEAD
-            const OfflineSyncBanner(),
-
-<<<<<<< HEAD
-=======
->>>>>>> Stashed changes
->>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
-=======
->>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
             Expanded(child: navigationShell),
           ],
         ),
       ),
-
       bottomNavigationBar: DashboardBottomNav(
         items: CollectorDashboardScreen.navItems,
-
         selectedIndex: navigationShell.currentIndex,
-
-        activeColor: navy,
-
+        activeColor: const Color(0xFF193358),
         inactiveColor: const Color(0xFF8C95A1),
-
         selectedBackgroundColor: const Color(0xFFE8EDF9),
-
         itemRadius: 12,
-
         onTap: (index) {
           navigationShell.goBranch(
             index,
@@ -395,14 +310,6 @@ class CollectorShellScaffold extends ConsumerWidget {
       ),
     );
   }
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-<<<<<<< Updated upstream
-=======
->>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
-=======
->>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
 
   Widget _buildMonthlyTeaPriceHeader(BuildContext context, String fullName) {
     return Container(
@@ -425,17 +332,7 @@ class CollectorShellScaffold extends ConsumerWidget {
               if (context.canPop()) {
                 context.pop();
               } else {
-<<<<<<< HEAD
-<<<<<<< HEAD
-                context.go('/collector');
-=======
-                context.go(
-                  isMonthlyTeaPrice ? '/collector/settlement' : '/collector',
-                );
->>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
-=======
                 context.go('/collector/settlement');
->>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
               }
             },
 
@@ -448,18 +345,7 @@ class CollectorShellScaffold extends ConsumerWidget {
 
           Expanded(
             child: Text(
-<<<<<<< HEAD
-<<<<<<< HEAD
-              AppStrings.of(context, 'Record Collection'),
-=======
-              AppStrings.of(
-                context,
-                isMonthlyTeaPrice ? 'Monthly Tea Price' : 'Record Collection',
-              ),
->>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
-=======
               AppStrings.of(context, 'Monthly Tea Price'),
->>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
 
               style: const TextStyle(
                 color: navy,
@@ -506,11 +392,4 @@ class CollectorShellScaffold extends ConsumerWidget {
       ),
     );
   }
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> Stashed changes
->>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
-=======
->>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
 }
