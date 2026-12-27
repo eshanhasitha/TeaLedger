@@ -235,6 +235,7 @@ class CollectorShellScaffold extends ConsumerWidget {
     super.key,
     required this.navigationShell,
 <<<<<<< HEAD
+<<<<<<< HEAD
     this.isRecordCollection = false,
 =======
 <<<<<<< Updated upstream
@@ -243,10 +244,14 @@ class CollectorShellScaffold extends ConsumerWidget {
     this.isMonthlyTeaPrice = false,
 >>>>>>> Stashed changes
 >>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
+=======
+    this.isMonthlyTeaPrice = false,
+>>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
   });
 
   final StatefulNavigationShell navigationShell;
 
+<<<<<<< HEAD
 <<<<<<< HEAD
   final bool isRecordCollection;
 
@@ -256,12 +261,28 @@ class CollectorShellScaffold extends ConsumerWidget {
 <<<<<<< Updated upstream
 =======
   final bool isRecordCollection;
+=======
+>>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
   final bool isMonthlyTeaPrice;
 
   static const navy = Color(0xFF193358);
 
+<<<<<<< HEAD
 >>>>>>> Stashed changes
 >>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
+=======
+  String _initials(String fullName) {
+    final names = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((name) => name.isNotEmpty)
+        .toList();
+    if (names.isEmpty) return 'C';
+    if (names.length == 1) return names.first[0].toUpperCase();
+    return '${names.first[0]}${names.last[0]}'.toUpperCase();
+  }
+
+>>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
   void _showComingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -301,6 +322,7 @@ class CollectorShellScaffold extends ConsumerWidget {
         child: Column(
           children: [
 <<<<<<< HEAD
+<<<<<<< HEAD
             if (isRecordCollection)
 =======
 <<<<<<< Updated upstream
@@ -317,6 +339,10 @@ class CollectorShellScaffold extends ConsumerWidget {
             if (isRecordCollection || isMonthlyTeaPrice)
 >>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
               _buildRecordCollectionHeader(context, fullName)
+=======
+            if (isMonthlyTeaPrice)
+              _buildMonthlyTeaPriceHeader(context, fullName)
+>>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
             else
               DashboardHeader(
                 roleLabel: 'COLLECTOR PORTAL',
@@ -330,17 +356,18 @@ class CollectorShellScaffold extends ConsumerWidget {
                 onNotifications: () =>
                     _showComingSoon(context, 'Notifications'),
 
-                onSyncStatus: () => context.push('/collector/sync-status'),
-
                 onProfile: () => context.push('/collector/profile'),
               ),
 
+<<<<<<< HEAD
             const OfflineSyncBanner(),
 
 <<<<<<< HEAD
 =======
 >>>>>>> Stashed changes
 >>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
+=======
+>>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
             Expanded(child: navigationShell),
           ],
         ),
@@ -369,12 +396,15 @@ class CollectorShellScaffold extends ConsumerWidget {
     );
   }
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 <<<<<<< Updated upstream
 =======
 >>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
+=======
+>>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
 
-  Widget _buildRecordCollectionHeader(BuildContext context, String fullName) {
+  Widget _buildMonthlyTeaPriceHeader(BuildContext context, String fullName) {
     return Container(
       height: 60,
 
@@ -396,12 +426,16 @@ class CollectorShellScaffold extends ConsumerWidget {
                 context.pop();
               } else {
 <<<<<<< HEAD
+<<<<<<< HEAD
                 context.go('/collector');
 =======
                 context.go(
                   isMonthlyTeaPrice ? '/collector/settlement' : '/collector',
                 );
 >>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
+=======
+                context.go('/collector/settlement');
+>>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
               }
             },
 
@@ -415,6 +449,7 @@ class CollectorShellScaffold extends ConsumerWidget {
           Expanded(
             child: Text(
 <<<<<<< HEAD
+<<<<<<< HEAD
               AppStrings.of(context, 'Record Collection'),
 =======
               AppStrings.of(
@@ -422,6 +457,9 @@ class CollectorShellScaffold extends ConsumerWidget {
                 isMonthlyTeaPrice ? 'Monthly Tea Price' : 'Record Collection',
               ),
 >>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
+=======
+              AppStrings.of(context, 'Monthly Tea Price'),
+>>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
 
               style: const TextStyle(
                 color: navy,
@@ -441,12 +479,6 @@ class CollectorShellScaffold extends ConsumerWidget {
               color: navy,
               size: 23,
             ),
-          ),
-
-          IconButton(
-            tooltip: 'Sync status',
-            onPressed: () => context.push('/collector/sync-status'),
-            icon: const Icon(Icons.sync_rounded, color: navy, size: 22),
           ),
 
           InkWell(
@@ -475,7 +507,10 @@ class CollectorShellScaffold extends ConsumerWidget {
     );
   }
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> Stashed changes
 >>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
+=======
+>>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
 }

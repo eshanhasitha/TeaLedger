@@ -31,6 +31,7 @@ import '../features/authentication/presentation/recovery_success_screen.dart';
 import '../features/authentication/presentation/change_password_success_screen.dart';
 import '../features/farmer/settlements/farmer_settlements_screen.dart';
 <<<<<<< HEAD
+<<<<<<< HEAD
 import '../features/collector/collections/record_collection_screen.dart';
 import '../features/collector/sync/sync_status_screen.dart';
 import '../features/collector/finance/collector_finance_screen.dart';
@@ -39,9 +40,12 @@ import '../features/collector/finance/collector_finance_screen.dart';
 =======
 import '../features/collector/collections/record_collection_screen.dart';
 import '../features/collector/sync/sync_status_screen.dart';
+=======
+>>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
 import '../features/collector/settlement/tea_price/monthly_tea_price_screen.dart';
 >>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
 
+<<<<<<< HEAD
 import '../features/collector/collection_requests/collection_request_model.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -50,6 +54,8 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>();
 >>>>>>> Stashed changes
 >>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
 
+=======
+>>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
 
@@ -253,6 +259,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 <<<<<<< Updated upstream
           return CollectorShellScaffold(navigationShell: navigationShell);
@@ -270,6 +277,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           );
 >>>>>>> Stashed changes
 >>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
+=======
+          return CollectorShellScaffold(
+            navigationShell: navigationShell,
+            isMonthlyTeaPrice:
+                state.uri.path == '/collector/settlement/tea-price',
+          );
+>>>>>>> 70556d9 (fix(mobile): resolve router and collector shell conflicts)
         },
         branches: [
           StatefulShellBranch(
