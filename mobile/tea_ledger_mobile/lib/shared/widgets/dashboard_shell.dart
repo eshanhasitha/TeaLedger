@@ -234,15 +234,34 @@ class CollectorShellScaffold extends ConsumerWidget {
   const CollectorShellScaffold({
     super.key,
     required this.navigationShell,
+<<<<<<< HEAD
     this.isRecordCollection = false,
+=======
+<<<<<<< Updated upstream
+=======
+    this.isRecordCollection = false,
+    this.isMonthlyTeaPrice = false,
+>>>>>>> Stashed changes
+>>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
   });
 
   final StatefulNavigationShell navigationShell;
 
+<<<<<<< HEAD
   final bool isRecordCollection;
 
   static const navy = Color(0xFF193358);
 
+=======
+<<<<<<< Updated upstream
+=======
+  final bool isRecordCollection;
+  final bool isMonthlyTeaPrice;
+
+  static const navy = Color(0xFF193358);
+
+>>>>>>> Stashed changes
+>>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
   void _showComingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -281,7 +300,22 @@ class CollectorShellScaffold extends ConsumerWidget {
 
         child: Column(
           children: [
+<<<<<<< HEAD
             if (isRecordCollection)
+=======
+<<<<<<< Updated upstream
+            DashboardHeader(
+              roleLabel: 'COLLECTOR PORTAL',
+              fullName: fullName,
+              primaryColor: const Color(0xFF193358),
+              avatarBackgroundColor: const Color(0xFFD8E4FC),
+              onNotifications: () =>
+                  _showComingSoon(context, 'Notifications'),
+              onProfile: () => context.push('/collector/profile'),
+            ),
+=======
+            if (isRecordCollection || isMonthlyTeaPrice)
+>>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
               _buildRecordCollectionHeader(context, fullName)
             else
               DashboardHeader(
@@ -303,6 +337,10 @@ class CollectorShellScaffold extends ConsumerWidget {
 
             const OfflineSyncBanner(),
 
+<<<<<<< HEAD
+=======
+>>>>>>> Stashed changes
+>>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
             Expanded(child: navigationShell),
           ],
         ),
@@ -330,6 +368,11 @@ class CollectorShellScaffold extends ConsumerWidget {
       ),
     );
   }
+<<<<<<< HEAD
+=======
+<<<<<<< Updated upstream
+=======
+>>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
 
   Widget _buildRecordCollectionHeader(BuildContext context, String fullName) {
     return Container(
@@ -352,7 +395,13 @@ class CollectorShellScaffold extends ConsumerWidget {
               if (context.canPop()) {
                 context.pop();
               } else {
+<<<<<<< HEAD
                 context.go('/collector');
+=======
+                context.go(
+                  isMonthlyTeaPrice ? '/collector/settlement' : '/collector',
+                );
+>>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
               }
             },
 
@@ -365,7 +414,14 @@ class CollectorShellScaffold extends ConsumerWidget {
 
           Expanded(
             child: Text(
+<<<<<<< HEAD
               AppStrings.of(context, 'Record Collection'),
+=======
+              AppStrings.of(
+                context,
+                isMonthlyTeaPrice ? 'Monthly Tea Price' : 'Record Collection',
+              ),
+>>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
 
               style: const TextStyle(
                 color: navy,
@@ -418,4 +474,8 @@ class CollectorShellScaffold extends ConsumerWidget {
       ),
     );
   }
+<<<<<<< HEAD
+=======
+>>>>>>> Stashed changes
+>>>>>>> c2c0af4 (feat(tea-price): integrate navigation and validate saving)
 }
