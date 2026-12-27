@@ -1,8 +1,8 @@
 
 using Microsoft.EntityFrameworkCore;
 using TeaLedger.API.Data;
+using TeaLedger.API.DTOs.Collections;
 using TeaLedger.API.DTOs.Sync;
-using TeaLedger.API.Interfaces;
 using TeaLedger.API.Models;
 
 namespace TeaLedger.API.Services;
@@ -10,17 +10,17 @@ namespace TeaLedger.API.Services;
 public class OfflineCollectionSyncService
 {
     private readonly ApplicationDbContext _db;
-    private readonly INotificationService _notifications;
     private readonly ILogger<OfflineCollectionSyncService> _logger;
+    private readonly WeightVerificationService _weightVerification;
 
     public OfflineCollectionSyncService(
         ApplicationDbContext db,
-        INotificationService notifications,
-        ILogger<OfflineCollectionSyncService> logger)
+        ILogger<OfflineCollectionSyncService> logger,
+        WeightVerificationService weightVerification)
     {
         _db = db;
-        _notifications = notifications;
         _logger = logger;
+        _weightVerification = weightVerification;
     }
 
     public async Task<SyncCollectionsResponse> SyncAsync(
@@ -115,14 +115,28 @@ public class OfflineCollectionSyncService
                     continue;
                 }
 
-                AddResult(
-                    response,
-                    item,
-                    existingOperation.Status,
-                    existingOperation.CollectionId,
-                    existingOperation.ErrorMessage,
-                    previouslySynced:
-                        existingOperation.Status == OfflineSyncStatus.Synced);
+                if (existingOperation.Status == OfflineSyncStatus.Synced &&
+                    existingOperation.CollectionId.HasValue)
+                {
+                    await CompleteVerificationAsync(
+                        collectorUserId,
+                        response,
+                        item,
+                        existingOperation.CollectionId.Value,
+                        ct,
+                        previouslySynced: true);
+                }
+                else
+                {
+                    AddResult(
+                        response,
+                        item,
+                        existingOperation.Status,
+                        existingOperation.CollectionId,
+                        existingOperation.ErrorMessage,
+                        previouslySynced:
+                            existingOperation.Status == OfflineSyncStatus.Synced);
+                }
 
                 continue;
             }
@@ -268,14 +282,26 @@ public class OfflineCollectionSyncService
                 if (concurrentlyProcessed is not null &&
                     concurrentlyProcessed.RequestId == item.RequestId)
                 {
-                    AddResult(
-                        response,
-                        item,
-                        concurrentlyProcessed.Status,
-                        concurrentlyProcessed.CollectionId,
-                        concurrentlyProcessed.ErrorMessage,
-                        previouslySynced:
-                            concurrentlyProcessed.Status == OfflineSyncStatus.Synced);
+                    if (concurrentlyProcessed.Status == OfflineSyncStatus.Synced &&
+                        concurrentlyProcessed.CollectionId.HasValue)
+                    {
+                        await CompleteVerificationAsync(
+                            collectorUserId,
+                            response,
+                            item,
+                            concurrentlyProcessed.CollectionId.Value,
+                            ct,
+                            previouslySynced: true);
+                    }
+                    else
+                    {
+                        AddResult(
+                            response,
+                            item,
+                            concurrentlyProcessed.Status,
+                            concurrentlyProcessed.CollectionId,
+                            concurrentlyProcessed.ErrorMessage);
+                    }
 
                     continue;
                 }
@@ -290,35 +316,61 @@ public class OfflineCollectionSyncService
                 continue;
             }
 
-            // Push notification is best-effort after the database commit.
-            // A notification failure must not undo a successful collection sync.
-            try
-            {
-                await _notifications.NotifyAsync(
-                    request.Farmer.UserId,
-                    "Tea collection confirmed",
-                    $"Your tea collection has been recorded. Collection ID: {collection.Id}",
-                    "Collection",
-                    collection.Id,
-                    ct);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(
-                    ex,
-                    "Collection {CollectionId} synced, but farmer notification failed.",
-                    collection.Id);
-            }
-
-            AddResult(
+            await CompleteVerificationAsync(
+                collectorUserId,
                 response,
                 item,
-                OfflineSyncStatus.Synced,
                 collection.Id,
-                "Collection synchronized successfully.");
+                ct,
+                previouslySynced: false);
         }
 
         return response;
+    }
+
+    private async Task CompleteVerificationAsync(
+        Guid collectorUserId,
+        SyncCollectionsResponse response,
+        OfflineCollectionSyncDto item,
+        Guid collectionId,
+        CancellationToken ct,
+        bool previouslySynced)
+    {
+        try
+        {
+            var passbookEntry = await _weightVerification.VerifyAsync(
+                collectorUserId,
+                collectionId,
+                new VerifyWeightDto
+                {
+                    GrossWeight = item.GrossWeight,
+                    WaterReduction = item.WaterReduction,
+                    BagWeight = item.BagWeight,
+                    OtherReduction = item.OtherReduction
+                },
+                ct);
+
+            if (passbookEntry is null)
+            {
+                AddResult(response, item, OfflineSyncStatus.Conflict,
+                    collectionId, "Collection could not be found for verification.");
+                return;
+            }
+
+            AddResult(response, item, OfflineSyncStatus.Synced,
+                collectionId, "Collection and weight verification synchronized.",
+                previouslySynced);
+        }
+        catch (ArgumentException ex)
+        {
+            AddResult(response, item, OfflineSyncStatus.Rejected,
+                collectionId, ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            AddResult(response, item, OfflineSyncStatus.Conflict,
+                collectionId, ex.Message);
+        }
     }
 
     private static void AddResult(

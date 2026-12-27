@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TeaLedger.API.Models;
+using TeaLedger.API.Utilities;
 
 namespace TeaLedger.API.Data.Seeds;
 
@@ -27,7 +28,7 @@ public static class AdminUserSeeder
         {
             Id = Guid.NewGuid(),
             FullName = configuration["AdminUser:FullName"] ?? "System Administrator",
-            PhoneNumber = phoneNumber,
+            PhoneNumber = PhoneNumberNormalizer.Normalize(phoneNumber),
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
             Role = UserRole.Admin,
             IsActive = true,

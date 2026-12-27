@@ -3,6 +3,7 @@ using TeaLedger.API.Data;
 using TeaLedger.API.DTOs.Auth;
 using TeaLedger.API.Interfaces;
 using TeaLedger.API.Models;
+using TeaLedger.API.Utilities;
 
 namespace TeaLedger.API.Services;
 
@@ -37,13 +38,15 @@ public sealed class AuthService : IAuthService
             return null;
         }
 
-        var phoneNumber = NormalizePhone(
+        var phoneNumber = PhoneNumberNormalizer.Normalize(
             request.PhoneNumber);
+        var equivalentNumbers =
+            PhoneNumberNormalizer.GetEquivalentNumbers(phoneNumber);
 
         var user = await _db.Users
             .AsNoTracking()
             .FirstOrDefaultAsync(
-                x => x.PhoneNumber == phoneNumber,
+                x => equivalentNumbers.Contains(x.PhoneNumber),
                 cancellationToken);
 
         if (user is null)
@@ -97,8 +100,10 @@ public sealed class AuthService : IAuthService
 
         var fullName = request.FullName.Trim();
 
-        var phoneNumber = NormalizePhone(
+        var phoneNumber = PhoneNumberNormalizer.Normalize(
             request.PhoneNumber);
+        var equivalentNumbers =
+            PhoneNumberNormalizer.GetEquivalentNumbers(phoneNumber);
 
         if (string.IsNullOrWhiteSpace(fullName))
         {
@@ -132,7 +137,7 @@ public sealed class AuthService : IAuthService
 
         var existingUser =
             await _db.Users.AnyAsync(
-                x => x.PhoneNumber == phoneNumber,
+                x => equivalentNumbers.Contains(x.PhoneNumber),
                 cancellationToken);
 
         if (existingUser)
@@ -173,9 +178,9 @@ public sealed class AuthService : IAuthService
     }
 
     public async Task<bool> ChangePasswordAsync(
-        Guid userId,
-        ChangePasswordRequest request,
-        CancellationToken cancellationToken = default)
+    Guid userId,
+    ChangePasswordRequest request,
+    CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(request.CurrentPassword) ||
             !_passwordService.IsValidPassword(request.NewPassword) ||
@@ -185,11 +190,13 @@ public sealed class AuthService : IAuthService
         }
 
         var user = await _db.Users
+            .AsNoTracking()
             .FirstOrDefaultAsync(
                 x => x.Id == userId,
                 cancellationToken);
 
-        if (user is null || !user.IsActive ||
+        if (user is null ||
+            !user.IsActive ||
             !_passwordService.VerifyPassword(
                 request.CurrentPassword,
                 user.PasswordHash))
@@ -197,12 +204,43 @@ public sealed class AuthService : IAuthService
             return false;
         }
 
-        user.PasswordHash = _passwordService.HashPassword(
-            request.NewPassword);
-        user.UpdatedAt = DateTime.UtcNow;
+        // Prevent reusing the current password.
+        if (_passwordService.VerifyPassword(
+            request.NewPassword,
+            user.PasswordHash))
+        {
+            return false;
+        }
 
-        await _db.SaveChangesAsync(cancellationToken);
-        return true;
+        var newPasswordHash =
+            _passwordService.HashPassword(request.NewPassword);
+
+        var newSecurityStamp = Guid.NewGuid();
+
+        var updatedAt = DateTime.UtcNow;
+
+        // Prevent concurrent password changes from overwriting
+        // one another.
+        var updated = await _db.Users
+            .Where(x =>
+                x.Id == userId &&
+                x.IsActive &&
+                x.PasswordHash == user.PasswordHash &&
+                x.SecurityStamp == user.SecurityStamp)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        x => x.PasswordHash,
+                        newPasswordHash)
+                    .SetProperty(
+                        x => x.SecurityStamp,
+                        newSecurityStamp)
+                    .SetProperty(
+                        x => x.UpdatedAt,
+                        updatedAt),
+                cancellationToken);
+
+        return updated == 1;
     }
 
     public async Task<CurrentUserResponse?> GetCurrentUserAsync(
@@ -228,14 +266,5 @@ public sealed class AuthService : IAuthService
             Role = user.Role.ToString(),
             IsActive = user.IsActive
         };
-    }
-
-    private static string NormalizePhone(
-        string phoneNumber)
-    {
-        return phoneNumber
-            .Trim()
-            .Replace(" ", string.Empty)
-            .Replace("-", string.Empty);
     }
 }

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using TeaLedger.API.Models;
 
 namespace TeaLedger.API.DTOs.Loans;
@@ -22,6 +23,7 @@ public sealed class LoanDto
 
     public DateTime IssuedAt { get; set; }
 
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public LoanStatus Status { get; set; }
 
     public string? Notes { get; set; }

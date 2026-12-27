@@ -3,6 +3,7 @@ using TeaLedger.API.Data;
 using TeaLedger.API.DTOs.Users;
 using TeaLedger.API.Interfaces;
 using TeaLedger.API.Models;
+using TeaLedger.API.Utilities;
 
 namespace TeaLedger.API.Services;
 
@@ -117,7 +118,9 @@ public sealed class UserManagementService : IUserManagementService
         }
 
         var fullName = request.FullName.Trim();
-        var phoneNumber = NormalizePhone(request.PhoneNumber);
+        var phoneNumber = PhoneNumberNormalizer.Normalize(request.PhoneNumber);
+        var equivalentNumbers =
+            PhoneNumberNormalizer.GetEquivalentNumbers(phoneNumber);
 
         if (string.IsNullOrWhiteSpace(fullName) ||
             string.IsNullOrWhiteSpace(phoneNumber))
@@ -128,7 +131,7 @@ public sealed class UserManagementService : IUserManagementService
 
         var duplicatePhone = await _db.Users.AnyAsync(
             u => u.Id != userId &&
-                 u.PhoneNumber == phoneNumber,
+                 equivalentNumbers.Contains(u.PhoneNumber),
             cancellationToken);
 
         if (duplicatePhone)
@@ -175,13 +178,5 @@ public sealed class UserManagementService : IUserManagementService
         await _db.SaveChangesAsync(cancellationToken);
 
         return true;
-    }
-
-    private static string NormalizePhone(string phoneNumber)
-    {
-        return phoneNumber
-            .Trim()
-            .Replace(" ", string.Empty)
-            .Replace("-", string.Empty);
     }
 }

@@ -127,6 +127,22 @@ public class OfflineCollectionSyncServiceTests
         return (collectorUser.Id, request.Id);
     }
 
+    private static OfflineCollectionSyncService CreateService(
+        ApplicationDbContext db,
+        FakeNotificationService notifications)
+    {
+        var verification = new WeightVerificationService(
+            db,
+            new ActivityLogService(db),
+            notifications,
+            NullLogger<WeightVerificationService>.Instance);
+
+        return new OfflineCollectionSyncService(
+            db,
+            NullLogger<OfflineCollectionSyncService>.Instance,
+            verification);
+    }
+
     [Fact]
     public async Task SyncAsync_CreatesCollectionAndSyncRecord()
     {
@@ -134,10 +150,7 @@ public class OfflineCollectionSyncServiceTests
         var seeded = await SeedAcceptedRequest(db);
         var notifications = new FakeNotificationService();
 
-        var service = new OfflineCollectionSyncService(
-            db,
-            notifications,
-            NullLogger<OfflineCollectionSyncService>.Instance);
+        var service = CreateService(db, notifications);
 
         var operationId = Guid.NewGuid();
 
@@ -151,7 +164,10 @@ public class OfflineCollectionSyncServiceTests
                     {
                         ClientOperationId = operationId,
                         RequestId = seeded.RequestId,
-                        CollectedAt = DateTime.UtcNow
+                        CollectedAt = DateTime.UtcNow,
+                        GrossWeight = 12m,
+                        WaterReduction = 1m,
+                        BagWeight = 0.5m
                     }
                 ]
             },
@@ -176,10 +192,7 @@ public class OfflineCollectionSyncServiceTests
         var seeded = await SeedAcceptedRequest(db);
         var notifications = new FakeNotificationService();
 
-        var service = new OfflineCollectionSyncService(
-            db,
-            notifications,
-            NullLogger<OfflineCollectionSyncService>.Instance);
+        var service = CreateService(db, notifications);
 
         var operationId = Guid.NewGuid();
 
@@ -191,7 +204,10 @@ public class OfflineCollectionSyncServiceTests
                 {
                     ClientOperationId = operationId,
                     RequestId = seeded.RequestId,
-                    CollectedAt = DateTime.UtcNow
+                    CollectedAt = DateTime.UtcNow,
+                    GrossWeight = 12m,
+                    WaterReduction = 1m,
+                    BagWeight = 0.5m
                 }
             ]
         };
@@ -220,10 +236,8 @@ public class OfflineCollectionSyncServiceTests
     {
         await using var db = CreateDb();
         var seeded = await SeedAcceptedRequest(db);
-        var syncService = new OfflineCollectionSyncService(
-            db,
-            new FakeNotificationService(),
-            NullLogger<OfflineCollectionSyncService>.Instance);
+        var notifications = new FakeNotificationService();
+        var syncService = CreateService(db, notifications);
 
         var syncResult = await syncService.SyncAsync(
             seeded.CollectorUserId,
@@ -235,7 +249,10 @@ public class OfflineCollectionSyncServiceTests
                     {
                         ClientOperationId = Guid.NewGuid(),
                         RequestId = seeded.RequestId,
-                        CollectedAt = DateTime.UtcNow
+                        CollectedAt = DateTime.UtcNow,
+                        GrossWeight = 12m,
+                        WaterReduction = 1m,
+                        BagWeight = 0.5m
                     }
                 ]
             },
@@ -246,7 +263,9 @@ public class OfflineCollectionSyncServiceTests
 
         var verificationService = new WeightVerificationService(
             db,
-            new ActivityLogService(db));
+            new ActivityLogService(db),
+            notifications,
+            NullLogger<WeightVerificationService>.Instance);
         var passbook = await verificationService.VerifyAsync(
             seeded.CollectorUserId,
             collectionId.Value,
@@ -293,10 +312,7 @@ public class OfflineCollectionSyncServiceTests
 
         var notifications = new FakeNotificationService();
 
-        var service = new OfflineCollectionSyncService(
-            db,
-            notifications,
-            NullLogger<OfflineCollectionSyncService>.Instance);
+        var service = CreateService(db, notifications);
 
         var result = await service.SyncAsync(
             otherCollectorUser.Id,
@@ -308,7 +324,10 @@ public class OfflineCollectionSyncServiceTests
                     {
                         ClientOperationId = Guid.NewGuid(),
                         RequestId = seeded.RequestId,
-                        CollectedAt = DateTime.UtcNow
+                        CollectedAt = DateTime.UtcNow,
+                        GrossWeight = 12m,
+                        WaterReduction = 1m,
+                        BagWeight = 0.5m
                     }
                 ]
             },

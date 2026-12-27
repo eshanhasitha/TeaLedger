@@ -38,6 +38,23 @@ From the repository root:
 
 Use a dedicated test database or test configuration. Never run development seed operations against production.
 
+## Production deployment
+
+The `Backend CI` workflow builds the API on pull requests and deploys it to the
+`tealedger-api` Azure Container App when changes reach `main`. Deployment uses
+GitHub Actions OIDC through the `production` environment; it does not use a
+publish-profile or registry password.
+
+The environment must define `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and
+`AZURE_SUBSCRIPTION_ID`. The federated credential must match
+`repo:eshanhasitha/TeaLedger:environment:production`. Its identity needs
+`AcrPush` on the `tealedger` registry and `Container Apps Contributor` scoped
+to the `tealedger-api` app.
+
+Database migrations are not run automatically during deployment. Review and
+apply pending migrations through an authorized database migration connection
+before deploying any release that changes the EF Core model.
+
 ## Security notes
 
 - Do not commit passwords, JWT secrets, or production connection strings.

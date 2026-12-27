@@ -8,6 +8,7 @@ import '../../features/collector/dashboard/collector_dashboard_screen.dart';
 import '../../features/farmer/dashboard/farmer_dashboard_screen.dart';
 import 'dashboard_bottom_nav.dart';
 import 'dashboard_header.dart';
+import 'offline_sync_banner.dart';
 
 class FarmerShellScaffold extends ConsumerWidget {
   const FarmerShellScaffold({
@@ -233,25 +234,16 @@ class CollectorShellScaffold extends ConsumerWidget {
   const CollectorShellScaffold({
     super.key,
     required this.navigationShell,
+    this.isRecordCollection = false,
     this.isMonthlyTeaPrice = false,
   });
 
   final StatefulNavigationShell navigationShell;
 
+  final bool isRecordCollection;
   final bool isMonthlyTeaPrice;
 
   static const navy = Color(0xFF193358);
-
-  String _initials(String fullName) {
-    final names = fullName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((name) => name.isNotEmpty)
-        .toList();
-    if (names.isEmpty) return 'C';
-    if (names.length == 1) return names.first[0].toUpperCase();
-    return '${names.first[0]}${names.last[0]}'.toUpperCase();
-  }
 
   void _showComingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -261,19 +253,38 @@ class CollectorShellScaffold extends ConsumerWidget {
     );
   }
 
+  String _initials(String fullName) {
+    final names = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((name) => name.isNotEmpty)
+        .toList();
+
+    if (names.isEmpty) return 'C';
+
+    if (names.length == 1) {
+      return names.first[0].toUpperCase();
+    }
+
+    return (names.first[0] + names.last[0]).toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
+
     final fullName = auth.user?.fullName ?? 'Collector';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
+
       body: SafeArea(
         bottom: false,
+
         child: Column(
           children: [
-            if (isMonthlyTeaPrice)
-              _buildMonthlyTeaPriceHeader(context, fullName)
+            if (isRecordCollection || isMonthlyTeaPrice)
+              _buildRecordCollectionHeader(context, fullName)
             else
               DashboardHeader(
                 roleLabel: 'COLLECTOR PORTAL',
@@ -287,20 +298,31 @@ class CollectorShellScaffold extends ConsumerWidget {
                 onNotifications: () =>
                     _showComingSoon(context, 'Notifications'),
 
+                onSyncStatus: () => context.push('/collector/sync-status'),
+
                 onProfile: () => context.push('/collector/profile'),
               ),
+
+            const OfflineSyncBanner(),
 
             Expanded(child: navigationShell),
           ],
         ),
       ),
+
       bottomNavigationBar: DashboardBottomNav(
         items: CollectorDashboardScreen.navItems,
+
         selectedIndex: navigationShell.currentIndex,
-        activeColor: const Color(0xFF193358),
+
+        activeColor: navy,
+
         inactiveColor: const Color(0xFF8C95A1),
+
         selectedBackgroundColor: const Color(0xFFE8EDF9),
+
         itemRadius: 12,
+
         onTap: (index) {
           navigationShell.goBranch(
             index,
@@ -311,7 +333,7 @@ class CollectorShellScaffold extends ConsumerWidget {
     );
   }
 
-  Widget _buildMonthlyTeaPriceHeader(BuildContext context, String fullName) {
+  Widget _buildRecordCollectionHeader(BuildContext context, String fullName) {
     return Container(
       height: 60,
 
@@ -332,7 +354,9 @@ class CollectorShellScaffold extends ConsumerWidget {
               if (context.canPop()) {
                 context.pop();
               } else {
-                context.go('/collector/settlement');
+                context.go(
+                  isMonthlyTeaPrice ? '/collector/settlement' : '/collector',
+                );
               }
             },
 
@@ -345,7 +369,10 @@ class CollectorShellScaffold extends ConsumerWidget {
 
           Expanded(
             child: Text(
-              AppStrings.of(context, 'Monthly Tea Price'),
+              AppStrings.of(
+                context,
+                isMonthlyTeaPrice ? 'Monthly Tea Price' : 'Record Collection',
+              ),
 
               style: const TextStyle(
                 color: navy,
@@ -365,6 +392,12 @@ class CollectorShellScaffold extends ConsumerWidget {
               color: navy,
               size: 23,
             ),
+          ),
+
+          IconButton(
+            tooltip: 'Sync status',
+            onPressed: () => context.push('/collector/sync-status'),
+            icon: const Icon(Icons.sync_rounded, color: navy, size: 22),
           ),
 
           InkWell(

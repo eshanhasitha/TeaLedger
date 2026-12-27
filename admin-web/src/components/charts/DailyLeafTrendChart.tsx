@@ -9,7 +9,9 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { ShieldCheck } from 'lucide-react';
-import { DAILY_COLLECTION_DATA } from '../../services/mockData';
+import type { DailyLeafDataPoint } from '../../types/dashboard.types';
+
+const DEFAULT_DAILY_DATA: DailyLeafDataPoint[] = [];
 
 interface CustomTooltipProps {
   active?: boolean;
@@ -56,7 +58,9 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label })
   return null;
 };
 
-export const DailyLeafTrendChart: React.FC = () => {
+export const DailyLeafTrendChart: React.FC<{ data?: DailyLeafDataPoint[] }> = ({
+  data = DEFAULT_DAILY_DATA,
+}) => {
   return (
     <div className="flex flex-col justify-between rounded-2xl border border-[#ded8cc] bg-white p-5 shadow-xs transition-shadow hover:shadow-sm">
       {/* Chart Header */}
@@ -85,20 +89,15 @@ export const DailyLeafTrendChart: React.FC = () => {
         </div>
 
         <p className="mt-1 text-xs text-[#6e7d73]">
-          Gross Intake (kg) vs. Usable Net Leaf across Nuwara Eliya, Talawakelle & Bogawantalawa
+          Gross Intake (kg) vs. Usable Net Leaf
         </p>
       </div>
 
       {/* Area Chart Container */}
       <div className="relative mt-4 h-64 w-full">
-        {/* Peak indicator callout overlay */}
-        <div className="pointer-events-none absolute left-[56%] top-2 z-10 -translate-x-1/2 rounded-full bg-[#183a27] px-2 py-0.5 text-[10px] font-bold text-emerald-200 shadow-xs border border-emerald-500/30">
-          Peak
-        </div>
-
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
-            data={DAILY_COLLECTION_DATA}
+            data={data}
             margin={{ top: 20, right: 10, left: -15, bottom: 0 }}
           >
             <defs>

@@ -65,13 +65,15 @@ public sealed class LoanService : ILoanService
         CancellationToken ct)
     {
         var collectorId = await _db.Collectors
-            .Where(x => x.UserId == collectorUserId)
+            .Where(x =>
+                x.UserId == collectorUserId &&
+                x.User.IsActive)
             .Select(x => (Guid?)x.Id)
             .SingleOrDefaultAsync(ct);
 
         return collectorId ??
             throw new UnauthorizedAccessException(
-                "Collector profile not found.");
+                "Active collector profile not found.");
     }
 
     private async Task<Guid> GetFarmerIdAsync(

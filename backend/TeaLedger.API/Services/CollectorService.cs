@@ -2,6 +2,7 @@
 using TeaLedger.API.DTOs.Collectors;
 using TeaLedger.API.Interfaces;
 using TeaLedger.API.Models;
+using TeaLedger.API.Utilities;
 
 namespace TeaLedger.API.Services;
 
@@ -261,9 +262,7 @@ public sealed class CollectorService : ICollectorService
         if (string.IsNullOrWhiteSpace(value))
             throw new ArgumentException("Phone number is required.");
 
-        var phone = value.Trim()
-            .Replace(" ", "")
-            .Replace("-", "");
+        var phone = PhoneNumberNormalizer.Normalize(value);
 
         if (phone.Length > 20)
             throw new ArgumentException("Phone number is too long.");

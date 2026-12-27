@@ -20,6 +20,10 @@ public interface IFarmerService
         CreateFarmerRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<FarmerResponse> CreateFarmerAccountAsync(
+        CreateFarmerAccountRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<FarmerResponse?> UpdateFarmerAsync(
         Guid farmerId,
         UpdateFarmerRequest request,
@@ -47,6 +51,11 @@ public interface IFarmerService
     Task<FarmerResponse> CreateCollectorFarmerAsync(
         Guid collectorUserId,
         CreateFarmerRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<FarmerResponse> CreateCollectorFarmerAccountAsync(
+        Guid collectorUserId,
+        CreateFarmerAccountRequest request,
         CancellationToken cancellationToken = default);
 
     Task<FarmerResponse?> UpdateCollectorFarmerAsync(

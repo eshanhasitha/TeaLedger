@@ -54,49 +54,6 @@ public sealed class AuthController : ControllerBase
     }
 
     // ---------------------------------------------------------
-    // POST: api/Auth/register
-    // ---------------------------------------------------------
-
-    [AllowAnonymous]
-    [HttpPost("register")]
-    public async Task<ActionResult<RegisterResponse>> Register(
-        [FromBody] RegisterRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!ModelState.IsValid)
-        {
-            return ValidationProblem(
-                ModelState);
-        }
-
-        try
-        {
-            var result =
-                await _authService.RegisterAsync(
-                    request,
-                    cancellationToken);
-
-            return StatusCode(
-                StatusCodes.Status201Created,
-                result);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new
-            {
-                message = ex.Message
-            });
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new
-            {
-                message = ex.Message
-            });
-        }
-    }
-
-    // ---------------------------------------------------------
     // GET: api/Auth/me
     // ---------------------------------------------------------
 

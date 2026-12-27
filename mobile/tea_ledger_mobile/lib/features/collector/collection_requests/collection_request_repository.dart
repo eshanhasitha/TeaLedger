@@ -1,43 +1,129 @@
+import 'dart:convert';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
+import 'package:sqflite/sqflite.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_endpoints.dart';
+import '../../../core/database/database_tables.dart';
+import '../../../core/database/local_database.dart';
 import 'collection_request_model.dart';
 
 class CollectionRequestRepository {
-  CollectionRequestRepository(this._apiClient);
+  CollectionRequestRepository(this._apiClient, this.collectorUserId);
 
   final ApiClient _apiClient;
+  final String collectorUserId;
 
   Future<List<CollectionRequest>> getRequests({
     CollectionRequestStatus? status,
     bool todayOnly = false,
   }) async {
-    final response = await _apiClient.dio.get(
-      ApiEndpoints.collectorCollectionRequests,
-      queryParameters: {
-        if (status != null)
-          'status': status.apiValue,
-
-        if (todayOnly)
-          'todayOnly': true,
-      },
-    );
-
-    final data = response.data;
-
-    if (data is! List) {
-      throw const FormatException(
-        'Unexpected collection request response.',
-      );
+    final connectivity = await Connectivity().checkConnectivity();
+    if (connectivity.every((result) => result == ConnectivityResult.none)) {
+      final cached = await getCachedRequests();
+      if (cached.isEmpty) {
+        throw StateError(
+          'No collection requests are saved on this device. Connect once to load requests.',
+        );
+      }
+      return _applyFilters(cached, status: status, todayOnly: todayOnly);
     }
 
-    return data.map((item) {
-      return CollectionRequest.fromJson(
-        Map<String, dynamic>.from(item as Map),
+    List<dynamic> rows;
+    try {
+      final response = await _apiClient.dio.get(
+        ApiEndpoints.collectorCollectionRequests,
       );
-    }).toList();
+      if (response.data is! List) {
+        throw const FormatException('Unexpected collection request response.');
+      }
+      rows = List<dynamic>.from(response.data as List);
+      await _cacheRows(rows);
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 401 ||
+          error.response?.statusCode == 403) {
+        rethrow;
+      }
+      rows = await _readCachedRows();
+      if (rows.isEmpty) {
+        throw StateError(
+          'No collection requests are saved on this device. Connect once to load requests.',
+        );
+      }
+    }
+
+    final requests = rows
+        .map(
+          (item) => CollectionRequest.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
+        .toList();
+    return _applyFilters(requests, status: status, todayOnly: todayOnly);
+  }
+
+  Future<List<CollectionRequest>> getCachedRequests() async {
+    final rows = await _readCachedRows();
+    return rows
+        .map(
+          (item) => CollectionRequest.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
+        .toList();
+  }
+
+  List<CollectionRequest> _applyFilters(
+    List<CollectionRequest> source, {
+    CollectionRequestStatus? status,
+    required bool todayOnly,
+  }) {
+    var requests = source;
+    if (status != null) {
+      requests = requests.where((request) => request.status == status).toList();
+    }
+    if (todayOnly) {
+      final now = DateTime.now();
+      final start = DateTime(now.year, now.month, now.day);
+      final end = start.add(const Duration(days: 1));
+      requests = requests.where((request) {
+        final date = request.requestedAt.toLocal();
+        return !date.isBefore(start) && date.isBefore(end);
+      }).toList();
+    }
+    return requests;
+  }
+
+  Future<void> _cacheRows(List<dynamic> rows) async {
+    final db = await LocalDatabase.instance.database;
+    final batch = db.batch();
+    for (final row in rows) {
+      if (row is! Map || row['id'] == null) continue;
+      batch.insert(
+        DatabaseTables.cachedCollectionRequests,
+        {
+          'collectorUserId': collectorUserId,
+          'requestId': row['id'].toString(),
+          'payload': jsonEncode(row),
+          'cachedAt': DateTime.now().toUtc().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  Future<List<dynamic>> _readCachedRows() async {
+    final db = await LocalDatabase.instance.database;
+    final rows = await db.query(
+      DatabaseTables.cachedCollectionRequests,
+      where: 'collectorUserId = ?',
+      whereArgs: [collectorUserId],
+      orderBy: 'cachedAt DESC',
+    );
+    return rows.map((row) => jsonDecode(row['payload']! as String)).toList();
   }
 
   Future<CollectionRequest> decideRequest({
@@ -88,6 +174,10 @@ class CollectionRequestRepository {
     }
 
     if (error is FormatException) {
+      return error.message;
+    }
+
+    if (error is StateError) {
       return error.message;
     }
 

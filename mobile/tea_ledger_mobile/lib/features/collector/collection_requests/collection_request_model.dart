@@ -119,37 +119,29 @@ class CollectionRequest {
     if (parts.isEmpty) return 'F';
 
     if (parts.length == 1) {
-      return String.fromCharCode(
-        parts.first.runes.first,
-      ).toUpperCase();
+      return String.fromCharCode(parts.first.runes.first).toUpperCase();
     }
 
-    return (
-      String.fromCharCode(parts.first.runes.first) +
-      String.fromCharCode(parts.last.runes.first)
-    ).toUpperCase();
+    return (String.fromCharCode(parts.first.runes.first) +
+            String.fromCharCode(parts.last.runes.first))
+        .toUpperCase();
   }
 
   bool get isPending =>
       status == CollectionRequestStatus.pending ||
       status == CollectionRequestStatus.accepted;
 
-  bool get isCollected =>
-      status == CollectionRequestStatus.collected &&
-      collectionId != null;
+  // The request status is authoritative. Older API responses may omit the
+  // related collection ID, but the dashboard still needs to show the item.
+  bool get isCollected => status == CollectionRequestStatus.collected;
 
-  bool get isNotCollected =>
-      status == CollectionRequestStatus.notCollected;
+  bool get isNotCollected => status == CollectionRequestStatus.notCollected;
 
-  factory CollectionRequest.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory CollectionRequest.fromJson(Map<String, dynamic> json) {
     final quantity = json['estimatedQuantityKg'];
 
     if (quantity is! num) {
-      throw const FormatException(
-        'Invalid estimated collection quantity.',
-      );
+      throw const FormatException('Invalid estimated collection quantity.');
     }
 
     return CollectionRequest(
@@ -158,8 +150,7 @@ class CollectionRequest {
       farmerName: json['farmerName']?.toString() ?? '',
       farmerCode: json['farmerCode']?.toString() ?? '',
       estimatedQuantityKg: quantity.toDouble(),
-      numberOfBags:
-          (json['numberOfBags'] as num?)?.toInt(),
+      numberOfBags: (json['numberOfBags'] as num?)?.toInt(),
       status: CollectionRequestStatus.fromJson(json['status']),
       requestedAt: DateTime.parse(json['requestedAt'].toString()),
       respondedAt: json['respondedAt'] == null
@@ -170,8 +161,7 @@ class CollectionRequest {
       collectedAt: json['collectedAt'] == null
           ? null
           : DateTime.parse(json['collectedAt'].toString()),
-      finalWeightKg:
-          (json['finalWeightKg'] as num?)?.toDouble(),
+      finalWeightKg: (json['finalWeightKg'] as num?)?.toDouble(),
     );
   }
 }

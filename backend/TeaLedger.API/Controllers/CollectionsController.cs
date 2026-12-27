@@ -33,6 +33,18 @@ public sealed class CollectionsController : ControllerBase
     }
 
     [Authorize(Policy = AuthorizationPolicies.CollectorOnly)]
+    [HttpGet("pending-verification")]
+    [ProducesResponseType(typeof(IReadOnlyList<CollectionDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> PendingVerification(CancellationToken ct)
+    {
+        var result = await _service.PendingVerificationAsync(
+            CurrentUserId(),
+            ct);
+
+        return Ok(result);
+    }
+
+    [Authorize(Policy = AuthorizationPolicies.CollectorOnly)]
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

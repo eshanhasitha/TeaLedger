@@ -112,9 +112,9 @@ public class CollectionService : ICollectionService
         {
             await _notifications.NotifyAsync(
                 request.Farmer.UserId,
-                "Tea collection confirmed",
-                $"Your tea collection has been recorded. " +
-                $"Collection ID: {collection.Id}",
+                "Tea collected",
+                "Your tea has been collected. " +
+                "Weight verification is pending.",
                 "Collection",
                 collection.Id,
                 ct);
@@ -123,7 +123,7 @@ public class CollectionService : ICollectionService
         {
             _logger.LogError(
                 ex,
-                "Collection {CollectionId} was saved, " +
+                "Collection {CollectionId} was created, " +
                 "but farmer notification failed.",
                 collection.Id);
         }
@@ -141,11 +141,68 @@ public class CollectionService : ICollectionService
         return collections.Select(ToDto).ToList();
     }
 
-    public async Task<CollectionDto?> GetFarmerCollectionAsync(Guid collectionId, Guid farmerUserId, CancellationToken ct)
+    public async Task<CollectionDto?> GetFarmerCollectionAsync(
+        Guid collectionId,
+        Guid farmerUserId,
+        CancellationToken ct)
     {
-        var collection = await _db.Collections.AsNoTracking().Include(x => x.Farmer).ThenInclude(x => x.User)
-            .SingleOrDefaultAsync(x => x.Id == collectionId && x.Farmer.UserId == farmerUserId, ct);
-        return collection is null ? null : Map(collection, collection.Farmer);
+        var collection = await _db.Collections
+            .AsNoTracking()
+            .Include(x => x.Farmer)
+                .ThenInclude(x => x.User)
+            .Include(x => x.WeightVerification)
+            .Include(x => x.PassbookEntry)
+            .SingleOrDefaultAsync(
+                x => x.Id == collectionId &&
+                    x.Farmer.UserId == farmerUserId,
+                ct);
+
+        if (collection is null)
+        {
+            return null;
+        }
+
+        var result = Map(collection, collection.Farmer);
+
+        result.HasWeightVerification =
+            collection.WeightVerification is not null;
+
+        result.IsPostedToPassbook =
+            collection.PassbookEntry is not null;
+
+        if (collection.CollectorId.HasValue)
+        {
+            result.CollectorName = await _db.Collectors
+                .AsNoTracking()
+                .Where(x => x.Id == collection.CollectorId.Value)
+                .Select(x => x.User.FullName)
+                .SingleOrDefaultAsync(ct);
+        }
+
+        return result;
+    }
+
+    public async Task<IReadOnlyList<CollectionDto>> PendingVerificationAsync(
+        Guid collectorUserId,
+        CancellationToken ct)
+    {
+        var collector = await _db.Collectors
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.UserId == collectorUserId, ct)
+            ?? throw new UnauthorizedAccessException(
+                "Collector profile not found.");
+
+        var collections = await _db.Collections
+            .AsNoTracking()
+            .Include(x => x.Farmer)
+                .ThenInclude(x => x.User)
+            .Where(x => x.CollectorId == collector.Id &&
+                        x.Status == CollectionStatus.Pending &&
+                        x.WeightVerification == null)
+            .OrderBy(x => x.CollectedAt)
+            .ToListAsync(ct);
+
+        return collections.Select(ToDto).ToList();
     }
 
     public async Task<IReadOnlyList<CollectionDto>> AdminListAsync(DateTime? from, DateTime? to, Guid? farmerId, CancellationToken ct)

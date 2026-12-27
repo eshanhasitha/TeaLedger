@@ -6,6 +6,7 @@ class DashboardHeader extends StatelessWidget {
     required this.roleLabel,
     required this.fullName,
     this.onNotifications,
+    this.onSyncStatus,
     this.onProfile,
     this.primaryColor = const Color(0xFF193458),
     this.avatarBackgroundColor = const Color(0xFFD9E5FC),
@@ -15,6 +16,7 @@ class DashboardHeader extends StatelessWidget {
   final String fullName;
 
   final VoidCallback? onNotifications;
+  final VoidCallback? onSyncStatus;
   final VoidCallback? onProfile;
   final Color primaryColor;
   final Color avatarBackgroundColor;
@@ -101,6 +103,13 @@ class DashboardHeader extends StatelessWidget {
               ],
             ),
           ),
+
+          if (onSyncStatus != null)
+            IconButton(
+              onPressed: onSyncStatus,
+              tooltip: 'Sync status',
+              icon: Icon(Icons.sync_rounded, color: primaryColor, size: 22),
+            ),
 
           IconButton(
             onPressed: onNotifications,

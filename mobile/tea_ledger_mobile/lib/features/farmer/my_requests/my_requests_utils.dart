@@ -6,12 +6,14 @@ enum MyRequestsFilter {
   all,
   pending,
   accepted,
+  notCollected,
   collected;
 
   String get label => switch (this) {
     all => 'All',
     pending => 'Pending',
     accepted => 'Accepted',
+    notCollected => 'Not collected',
     collected => 'Collected',
   };
 }
@@ -29,6 +31,9 @@ List<TeaReadyRequest> filterMyRequests(
 
       MyRequestsFilter.accepted =>
         request.status == CollectionRequestStatus.accepted,
+
+      MyRequestsFilter.notCollected =>
+        request.status == CollectionRequestStatus.notCollected,
 
       MyRequestsFilter.collected =>
         request.status == CollectionRequestStatus.collected,

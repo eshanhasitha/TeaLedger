@@ -228,6 +228,8 @@ class _CollectionRequestScreenState
       'Pending': CollectionRequestStatus.pending,
       'Accepted': CollectionRequestStatus.accepted,
       'Rejected': CollectionRequestStatus.rejected,
+      'Collected': CollectionRequestStatus.collected,
+      'Not collected': CollectionRequestStatus.notCollected,
     };
 
     return SizedBox(

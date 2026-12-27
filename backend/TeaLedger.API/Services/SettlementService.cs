@@ -7,16 +7,24 @@ using TeaLedger.API.DTOs.Settlements;
 using TeaLedger.API.Interfaces;
 using TeaLedger.API.Models;
 using TeaLedger.API.Validation;
+using System.Globalization;
 
 namespace TeaLedger.API.Services;
 
 public sealed class SettlementService : ISettlementService
 {
     private readonly ApplicationDbContext _db;
+    private readonly INotificationService _notifications;
+    private readonly ILogger<SettlementService> _logger;
 
-    public SettlementService(ApplicationDbContext db)
+    public SettlementService(
+        ApplicationDbContext db,
+        INotificationService notifications,
+        ILogger<SettlementService> logger)
     {
         _db = db;
+        _notifications = notifications;
+        _logger = logger;
     }
 
     public static decimal CalculateNetSettlement(
@@ -554,10 +562,47 @@ public sealed class SettlementService : ISettlementService
             OccurredAt = now
         });
 
+        
         await _db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
+        // Release the completed transaction before
+        // NotificationService performs another database save.
+        await transaction.DisposeAsync();
+
+        try
+        {
+            var culture = CultureInfo.InvariantCulture;
+
+            var period = new DateTime(
+                settlement.Year,
+                settlement.Month,
+                1
+            ).ToString("MMMM yyyy", culture);
+
+            var netAmount = settlement
+                .NetSettlementAmount
+                .ToString("#,##0.##", culture);
+
+            await _notifications.NotifyAsync(
+                settlement.Farmer.UserId,
+                "Settlement finalized",
+                $"{period} · Net payment Rs. {netAmount}.",
+                "Settlement",
+                settlement.Id,
+                CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Settlement {SettlementId} was paid, " +
+                "but farmer notification failed.",
+                settlement.Id);
+        }
+
         return Map(settlement);
+
     }
 
     private static bool IsKilogramUnit(string unit)

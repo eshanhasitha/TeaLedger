@@ -124,6 +124,43 @@ public sealed class CollectorFarmersController : ControllerBase
         }
     }
 
+    [HttpPost("accounts")]
+    public async Task<ActionResult<FarmerResponse>> CreateFarmerAccount(
+        [FromBody] CreateFarmerAccountRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+
+        if (userId is null)
+            return Unauthorized();
+
+        try
+        {
+            var farmer =
+                await _farmerService.CreateCollectorFarmerAccountAsync(
+                    userId.Value,
+                    request,
+                    cancellationToken);
+
+            return CreatedAtAction(
+                nameof(GetFarmer),
+                new { id = farmer.FarmerId },
+                farmer);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+    }
+
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateFarmer(
         Guid id,

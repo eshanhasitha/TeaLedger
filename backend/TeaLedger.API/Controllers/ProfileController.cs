@@ -1,3 +1,4 @@
+
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
@@ -21,12 +22,12 @@ public sealed class ProfileController : ControllerBase
     }
 
     [HttpGet("me")]
-    public async Task<ActionResult<ProfileResponse>> GetMyProfile(
-        CancellationToken cancellationToken)
+    public async Task<ActionResult<ProfileResponse>>
+        GetMyProfile(
+            CancellationToken cancellationToken)
     {
-        var userIdValue =
-            User.FindFirstValue(
-                JwtRegisteredClaimNames.Sub);
+        var userIdValue = User.FindFirstValue(
+            JwtRegisteredClaimNames.Sub);
 
         if (!Guid.TryParse(userIdValue, out var userId))
         {
@@ -39,6 +40,8 @@ public sealed class ProfileController : ControllerBase
         var user = await _db.Users
             .AsNoTracking()
             .Include(x => x.Farmer)
+                .ThenInclude(x => x!.Collector)
+                    .ThenInclude(x => x!.User)
             .Include(x => x.Collector)
             .FirstOrDefaultAsync(
                 x => x.Id == userId,
@@ -63,14 +66,31 @@ public sealed class ProfileController : ControllerBase
         var response = new ProfileResponse
         {
             UserId = user.Id,
+
             FullName = user.FullName,
+
             PhoneNumber = user.PhoneNumber,
+
             Role = user.Role.ToString(),
+
             IsActive = user.IsActive,
+
             FarmerId = user.Farmer?.Id,
+
             FarmerCode = user.Farmer?.FarmerCode,
+
             CollectorId = user.Collector?.Id,
-            CollectorCode = user.Collector?.CollectorCode
+
+            CollectorCode = user.Collector?.CollectorCode,
+
+            Address = user.Farmer?.Address,
+
+            TeaLandSize = user.Farmer?.TeaLandSize,
+
+            AssignedCollectorName =
+                user.Farmer?.Collector?.User?.FullName,
+
+            FarmerIsActive = user.Farmer?.IsActive
         };
 
         return Ok(response);

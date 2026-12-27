@@ -1,0 +1,787 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+
+import '../../../core/auth/auth_providers.dart';
+import '../../../core/sync/sync_queue.dart';
+import '../../../core/sync/sync_service.dart';
+import '../../../core/sync/pending_operation.dart';
+
+import '../collection_requests/collection_request_model.dart';
+import '../dashboard/collector_today_provider.dart';
+
+import 'collection_weight_input.dart';
+import 'record_collection_repository.dart';
+
+class RecordCollectionScreen extends ConsumerStatefulWidget {
+  const RecordCollectionScreen({super.key, required this.request});
+
+  final CollectionRequest request;
+
+  @override
+  ConsumerState<RecordCollectionScreen> createState() =>
+      _RecordCollectionScreenState();
+}
+
+class _RecordCollectionScreenState
+    extends ConsumerState<RecordCollectionScreen> {
+  static const navy = Color(0xFF193358);
+  static const background = Color(0xFFF5F7FA);
+  static const secondary = Color(0xFF64748B);
+  static const border = Color(0xFFE1E5EB);
+  static const lightBlue = Color(0xFFE8EDF9);
+
+  final _gross = TextEditingController();
+  final _water = TextEditingController(text: '0.0');
+  final _bag = TextEditingController(text: '0.0');
+  final _other = TextEditingController(text: '0.0');
+
+  final _formKey = GlobalKey<FormState>();
+
+  DateTime _date = DateTime.now();
+
+  bool _saving = false;
+  bool _saved = false;
+  bool _loadingSavedOperation = true;
+  PendingCollectionOperation? _savedOperation;
+
+  String? _error;
+  String? _collectionId;
+  late final SyncQueue _syncQueue;
+  late final SyncService _syncService;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+
+  CollectionRequest get request => widget.request;
+
+  CollectionWeightInput get _weights => CollectionWeightInput(
+    grossWeight: double.tryParse(_gross.text) ?? double.nan,
+    waterReduction: double.tryParse(_water.text) ?? double.nan,
+    bagWeight: double.tryParse(_bag.text) ?? double.nan,
+    otherReduction: double.tryParse(_other.text) ?? double.nan,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+
+    _collectionId = request.collectionId;
+    final apiClient = ref.read(apiClientProvider);
+    final collectorUserId = ref.read(authControllerProvider).user!.userId;
+    _syncQueue = SyncQueue();
+    _syncService = SyncService(
+      dio: apiClient.dio,
+      collectorUserId: collectorUserId,
+      queue: _syncQueue,
+    );
+    unawaited(_loadSavedOperation());
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((
+      states,
+    ) {
+      if (states.any((state) => state != ConnectivityResult.none)) {
+        _syncPendingInBackground();
+      }
+    });
+
+    // Do not use estimated quantity as measured gross weight.
+    // The collector must enter the actual measured weight.
+
+    for (final controller in [_gross, _water, _bag, _other]) {
+      controller.addListener(_onWeightChanged);
+    }
+  }
+
+  Future<void> _loadSavedOperation() async {
+    final collectorUserId = ref.read(authControllerProvider).user!.userId;
+    try {
+      final operation = await _syncQueue.forRequest(
+        collectorUserId: collectorUserId,
+        requestId: request.id,
+      );
+      if (!mounted) return;
+      if (operation != null) {
+        _gross.text = operation.grossWeight.toString();
+        _water.text = operation.waterReduction.toString();
+        _bag.text = operation.bagWeight.toString();
+        _other.text = operation.otherReduction.toString();
+        _date = operation.collectedAt.toLocal();
+      }
+      setState(() {
+        _savedOperation = operation;
+        _saved = operation != null;
+        _loadingSavedOperation = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Could not check saved measurements: $error';
+        _loadingSavedOperation = false;
+      });
+    }
+  }
+
+  void _onWeightChanged() {
+    if (!mounted) return;
+
+    setState(() {
+      _error = null;
+    });
+  }
+
+  Future<void> _syncPendingInBackground() async {
+    try {
+      await _syncService.syncPending();
+      if (mounted) {
+        await _loadSavedOperation();
+        ref.invalidate(collectorTodayProvider);
+      }
+    } catch (_) {
+      // Queue entries remain persisted and are retried on the next sync attempt.
+    }
+  }
+
+  Future<void> _retrySavedOperation() async {
+    if (_saving || _savedOperation == null) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await _syncService.syncPending();
+      await _loadSavedOperation();
+      ref.invalidate(collectorTodayProvider);
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Sync failed: $error');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _gross.dispose();
+    _water.dispose();
+    _bag.dispose();
+    _other.dispose();
+    _connectivitySubscription?.cancel();
+
+    super.dispose();
+  }
+
+  String _formatWeight(double value) {
+    if (!value.isFinite) return '—';
+
+    return value.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+
+    return '$day/$month/${date.year}';
+  }
+
+  Future<void> _selectDate() async {
+    if (_saving || _collectionId != null) return;
+
+    final now = DateTime.now();
+
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2020),
+      lastDate: now,
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(
+            context,
+          ).copyWith(colorScheme: const ColorScheme.light(primary: navy)),
+          child: child!,
+        );
+      },
+    );
+
+    if (selected == null || !mounted) return;
+
+    setState(() {
+      _date = DateTime(
+        selected.year,
+        selected.month,
+        selected.day,
+        now.hour,
+        now.minute,
+        now.second,
+      );
+    });
+  }
+
+  Future<void> _saveCollection() async {
+    if (_saving || _saved) return;
+
+    if (!_formKey.currentState!.validate()) return;
+
+    final weights = _weights;
+    final validationError = weights.validate();
+
+    if (validationError != null) {
+      setState(() => _error = validationError);
+      return;
+    }
+
+    final apiClient = ref.read(apiClientProvider);
+    final collectorUserId = ref.read(authControllerProvider).user!.userId;
+    final repository = RecordCollectionRepository(apiClient, collectorUserId);
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    try {
+      await _syncQueue.enqueue(
+        collectorUserId: collectorUserId,
+        requestId: request.id,
+        collectedAt: _date,
+        grossWeight: weights.grossWeight,
+        waterReduction: weights.waterReduction,
+        bagWeight: weights.bagWeight,
+        otherReduction: weights.otherReduction,
+        requestNeedsAcceptance:
+            request.status == CollectionRequestStatus.pending,
+      );
+      final connectivity = await Connectivity().checkConnectivity();
+      final sync = connectivity.any((state) => state != ConnectivityResult.none)
+          ? await _syncService.syncPending()
+          : OfflineSyncResult(
+              synced: 0,
+              pending: (await _syncQueue.pending(collectorUserId)).length,
+            );
+
+      if (!mounted) return;
+
+      if (sync.pending > 0) {
+        setState(() {
+          _saved = true;
+          _error = null;
+        });
+        ref.invalidate(collectorTodayProvider);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Measurements saved on this device. Sync will retry when online.',
+            ),
+            backgroundColor: Color(0xFF9A6700),
+          ),
+        );
+        Navigator.of(context).pop(true);
+        return;
+      }
+
+      setState(() => _saved = true);
+
+      ref.invalidate(collectorTodayProvider);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Collection saved and passbook updated.'),
+          backgroundColor: Color(0xFF19764C),
+        ),
+      );
+
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = repository.getErrorMessage(error);
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  BoxDecoration _cardDecoration({Color color = Colors.white}) {
+    return BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: border),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: background,
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+          children: [
+            if (_loadingSavedOperation)
+              const LinearProgressIndicator(minHeight: 2),
+
+            if (_savedOperation != null) ...[
+              _buildSavedOperationNotice(),
+              const SizedBox(height: 12),
+            ],
+
+            _buildFarmerCard(),
+
+            const SizedBox(height: 12),
+
+            _buildDateField(),
+
+            const SizedBox(height: 12),
+
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _weightField(
+                    label: 'Gross weight',
+                    controller: _gross,
+                    positive: true,
+                  ),
+                ),
+
+                const SizedBox(width: 12),
+
+                Expanded(
+                  child: _weightField(
+                    label: 'Water reduction',
+                    controller: _water,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _weightField(label: 'Bag weight', controller: _bag),
+                ),
+
+                const SizedBox(width: 12),
+
+                Expanded(
+                  child: _weightField(
+                    label: 'Other reduction',
+                    controller: _other,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            _buildWeightSummary(),
+
+            if (_error != null) ...[const SizedBox(height: 12), _buildError()],
+
+            const SizedBox(height: 12),
+
+            _buildSaveButton(),
+
+            const SizedBox(height: 12),
+
+            _buildConnectionInformation(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSavedOperationNotice() {
+    final operation = _savedOperation!;
+    final synced = operation.status == 'synced';
+    final foreground = synced
+        ? const Color(0xFF28683A)
+        : const Color(0xFF725000);
+    final background = synced
+        ? const Color(0xFFE5F4E8)
+        : const Color(0xFFFFF1CC);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            synced ? Icons.cloud_done_outlined : Icons.cloud_upload_outlined,
+            color: foreground,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  synced
+                      ? 'This collection is synced. Saved weights are locked.'
+                      : 'Measurements are saved and locked until sync completes.',
+                  style: TextStyle(color: foreground, fontSize: 12),
+                ),
+                if (!synced && operation.lastError != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    operation.lastError!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: foreground, fontSize: 11),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (!synced)
+            TextButton(
+              onPressed: _saving ? null : _retrySavedOperation,
+              child: Text(_saving ? 'Syncing' : 'Retry'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFarmerCard() {
+    final farmerCode = request.farmerCode.startsWith('#')
+        ? request.farmerCode
+        : '#${request.farmerCode}';
+
+    final bags = request.numberOfBags == null
+        ? 'Bags —'
+        : '${request.numberOfBags} bags';
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: _cardDecoration(),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: const Color(0xFFD8E4FC),
+            child: Text(
+              request.initials,
+              style: const TextStyle(color: navy, fontWeight: FontWeight.w600),
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  request.farmerName,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+
+                const SizedBox(height: 4),
+
+                Text(
+                  '$farmerCode · Est. '
+                  '${_formatWeight(request.estimatedQuantityKg)}'
+                  ' kg · $bags',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: secondary,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF1D8),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              _collectionId != null ? 'Unverified' : request.status.displayName,
+              style: const TextStyle(fontSize: 11, color: Color(0xFFA65D08)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDateField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Collection date',
+          style: TextStyle(fontSize: 12, color: secondary),
+        ),
+
+        const SizedBox(height: 6),
+
+        Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            onTap: _loadingSavedOperation || _saving || _saved
+                ? null
+                : _selectDate,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: _cardDecoration(),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _formatDate(_date),
+                      style: const TextStyle(fontSize: 15),
+                    ),
+                  ),
+
+                  const Text(
+                    'DATE',
+                    style: TextStyle(
+                      color: secondary,
+                      fontSize: 11,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _weightField({
+    required String label,
+    required TextEditingController controller,
+    bool positive = false,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: secondary)),
+
+        const SizedBox(height: 6),
+
+        TextFormField(
+          controller: controller,
+          enabled: !_loadingSavedOperation && !_saving && !_saved,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            TextInputFormatter.withFunction((oldValue, newValue) {
+              final valid = RegExp(
+                r'^\d{0,7}(\.\d{0,3})?$',
+              ).hasMatch(newValue.text);
+
+              return valid ? newValue : oldValue;
+            }),
+          ],
+          style: const TextStyle(fontSize: 15),
+          decoration: InputDecoration(
+            hintText: '0.0',
+            filled: true,
+            fillColor: Colors.white,
+            suffixText: 'kg',
+            suffixStyle: const TextStyle(fontSize: 12, color: secondary),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 14,
+            ),
+            border: _inputBorder(border),
+            enabledBorder: _inputBorder(border),
+            focusedBorder: _inputBorder(navy),
+            disabledBorder: _inputBorder(border),
+          ),
+          validator: (value) {
+            final number = double.tryParse(value ?? '');
+
+            if (number == null || !number.isFinite) {
+              return 'Required';
+            }
+
+            if (number < 0) return 'Invalid weight';
+
+            if (positive && number <= 0) {
+              return 'Must exceed zero';
+            }
+
+            if (number > 1000000) {
+              return 'Weight too large';
+            }
+
+            return null;
+          },
+        ),
+      ],
+    );
+  }
+
+  OutlineInputBorder _inputBorder(Color color) {
+    return OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: color),
+    );
+  }
+
+  Widget _buildWeightSummary() {
+    final weights = _weights;
+
+    final valid = weights.validate() == null;
+
+    final gross = _formatWeight(weights.grossWeight);
+    final water = _formatWeight(weights.waterReduction);
+    final bag = _formatWeight(weights.bagWeight);
+    final other = _formatWeight(weights.otherReduction);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: lightBlue,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'FINAL WEIGHT = GROSS - WATER - BAG - OTHER',
+            style: TextStyle(
+              color: secondary,
+              fontSize: 10,
+              fontFamily: 'monospace',
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          Text(
+            '$gross - $water - $bag - $other',
+            style: const TextStyle(
+              color: navy,
+              fontSize: 14,
+              fontFamily: 'monospace',
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Final weight',
+                  style: TextStyle(
+                    color: navy,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+
+              Text(
+                valid ? '${_formatWeight(weights.finalWeight)} kg' : '— kg',
+                style: const TextStyle(
+                  color: navy,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSaveButton() {
+    return SizedBox(
+      height: 48,
+      child: ElevatedButton(
+        onPressed: _loadingSavedOperation || _saving || _saved
+            ? null
+            : _saveCollection,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: navy,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        child: _saving
+            ? const SizedBox(
+                height: 22,
+                width: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.check, size: 19),
+
+                  SizedBox(width: 8),
+
+                  Text(
+                    'Save and update passbook',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _buildError() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDE4E1),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        _error!,
+        style: const TextStyle(color: Color(0xFFB42318), fontSize: 13),
+      ),
+    );
+  }
+
+  Widget _buildConnectionInformation() {
+    return const Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.schedule, size: 16, color: secondary),
+
+        SizedBox(width: 8),
+
+        Expanded(
+          child: Text(
+            'Measurements save on this device and sync when '
+            'a connection is available. Accepted requests are required.',
+            style: TextStyle(fontSize: 12, color: secondary),
+          ),
+        ),
+      ],
+    );
+  }
+}
