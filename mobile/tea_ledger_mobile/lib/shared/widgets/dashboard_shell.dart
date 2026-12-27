@@ -233,10 +233,23 @@ class CollectorShellScaffold extends ConsumerWidget {
   const CollectorShellScaffold({
     super.key,
     required this.navigationShell,
+<<<<<<< Updated upstream
+=======
+    this.isRecordCollection = false,
+    this.isMonthlyTeaPrice = false,
+>>>>>>> Stashed changes
   });
 
   final StatefulNavigationShell navigationShell;
 
+<<<<<<< Updated upstream
+=======
+  final bool isRecordCollection;
+  final bool isMonthlyTeaPrice;
+
+  static const navy = Color(0xFF193358);
+
+>>>>>>> Stashed changes
   void _showComingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -256,6 +269,7 @@ class CollectorShellScaffold extends ConsumerWidget {
         bottom: false,
         child: Column(
           children: [
+<<<<<<< Updated upstream
             DashboardHeader(
               roleLabel: 'COLLECTOR PORTAL',
               fullName: fullName,
@@ -265,6 +279,30 @@ class CollectorShellScaffold extends ConsumerWidget {
                   _showComingSoon(context, 'Notifications'),
               onProfile: () => context.push('/collector/profile'),
             ),
+=======
+            if (isRecordCollection || isMonthlyTeaPrice)
+              _buildRecordCollectionHeader(context, fullName)
+            else
+              DashboardHeader(
+                roleLabel: 'COLLECTOR PORTAL',
+
+                fullName: fullName,
+
+                primaryColor: navy,
+
+                avatarBackgroundColor: const Color(0xFFD8E4FC),
+
+                onNotifications: () =>
+                    _showComingSoon(context, 'Notifications'),
+
+                onSyncStatus: () => context.push('/collector/sync-status'),
+
+                onProfile: () => context.push('/collector/profile'),
+              ),
+
+            const OfflineSyncBanner(),
+
+>>>>>>> Stashed changes
             Expanded(child: navigationShell),
           ],
         ),
@@ -285,4 +323,100 @@ class CollectorShellScaffold extends ConsumerWidget {
       ),
     );
   }
+<<<<<<< Updated upstream
+=======
+
+  Widget _buildRecordCollectionHeader(BuildContext context, String fullName) {
+    return Container(
+      height: 60,
+
+      padding: const EdgeInsets.only(left: 4, right: 16),
+
+      decoration: const BoxDecoration(
+        color: Colors.white,
+
+        border: Border(bottom: BorderSide(color: Color(0xFFE1E5E9))),
+      ),
+
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(
+                  isMonthlyTeaPrice ? '/collector/settlement' : '/collector',
+                );
+              }
+            },
+
+            icon: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: navy,
+              size: 18,
+            ),
+          ),
+
+          Expanded(
+            child: Text(
+              AppStrings.of(
+                context,
+                isMonthlyTeaPrice ? 'Monthly Tea Price' : 'Record Collection',
+              ),
+
+              style: const TextStyle(
+                color: navy,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+
+          IconButton(
+            tooltip: 'Notifications',
+
+            onPressed: () => _showComingSoon(context, 'Notifications'),
+
+            icon: const Icon(
+              Icons.notifications_none_rounded,
+              color: navy,
+              size: 23,
+            ),
+          ),
+
+          IconButton(
+            tooltip: 'Sync status',
+            onPressed: () => context.push('/collector/sync-status'),
+            icon: const Icon(Icons.sync_rounded, color: navy, size: 22),
+          ),
+
+          InkWell(
+            borderRadius: BorderRadius.circular(30),
+
+            onTap: () => context.push('/collector/profile'),
+
+            child: CircleAvatar(
+              radius: 16,
+
+              backgroundColor: const Color(0xFFD8E4FC),
+
+              child: Text(
+                _initials(fullName),
+
+                style: const TextStyle(
+                  color: navy,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+>>>>>>> Stashed changes
 }

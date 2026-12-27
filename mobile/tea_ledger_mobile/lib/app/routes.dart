@@ -29,6 +29,16 @@ import '../features/authentication/presentation/recovery_codes_screen.dart';
 import '../features/authentication/presentation/recovery_success_screen.dart';
 import '../features/authentication/presentation/change_password_success_screen.dart';
 import '../features/farmer/settlements/farmer_settlements_screen.dart';
+<<<<<<< Updated upstream
+=======
+import '../features/collector/collections/record_collection_screen.dart';
+import '../features/collector/sync/sync_status_screen.dart';
+import '../features/collector/settlement/tea_price/monthly_tea_price_screen.dart';
+
+import '../features/collector/collection_requests/collection_request_model.dart';
+
+final _rootNavigatorKey = GlobalKey<NavigatorState>();
+>>>>>>> Stashed changes
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authControllerProvider);
@@ -231,7 +241,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
+<<<<<<< Updated upstream
           return CollectorShellScaffold(navigationShell: navigationShell);
+=======
+          return CollectorShellScaffold(
+            navigationShell: navigationShell,
+            isRecordCollection:
+                state.uri.path == '/collector/record-collection',
+            isMonthlyTeaPrice:
+                state.uri.path == '/collector/settlement/tea-price',
+          );
+>>>>>>> Stashed changes
         },
         branches: [
           StatefulShellBranch(
@@ -275,6 +295,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: '/collector/settlement',
                 builder: (context, state) =>
                     const DashboardSectionPlaceholder(title: 'Settlements'),
+                routes: [
+                  GoRoute(
+                    path: 'tea-price',
+                    builder: (context, state) => const MonthlyTeaPriceScreen(),
+                  ),
+                ],
               ),
             ],
           ),

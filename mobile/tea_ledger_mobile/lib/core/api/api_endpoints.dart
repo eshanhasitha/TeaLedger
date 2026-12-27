@@ -45,6 +45,7 @@ class ApiEndpoints {
   static const String currentTeaPrice = '/api/tea-prices/current';
 
   static const String teaPriceHistory = '/api/tea-prices/history';
+  static const String setMonthlyTeaPrice = '/api/tea-prices/monthly';
   // Farmer loans and deductions.
 
   static const String farmerLoans = '/api/loans/farmer';
