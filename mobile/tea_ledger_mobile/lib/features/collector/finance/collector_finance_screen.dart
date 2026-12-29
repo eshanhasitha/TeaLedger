@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'collector_loan_controller.dart';
 import 'collector_loan_model.dart';
 
+import 'add_deduction_screen.dart';
 import 'add_loan_screen.dart';
+import 'collector_deduction_model.dart';
+import 'collector_deduction_repository.dart';
 import 'record_installment_screen.dart';
 
 import 'finance_widgets.dart';
