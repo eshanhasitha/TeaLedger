@@ -317,6 +317,23 @@ class _CollectorFinanceScreenState
                 ),
               ),
 
+              const SizedBox(height: 12),
+
+              FinancePrimaryButton(
+                label: 'Add deduction',
+                icon: Icons.add_rounded,
+                onPressed:
+                    controller.isLoading ||
+                        controller.error != null ||
+                        !farmer.isActive
+                    ? null
+                    : _openAddDeduction,
+              ),
+
+              const SizedBox(height: 12),
+
+              _buildMonthlyDeductions(farmer.farmerId),
+
               if (!farmer.isActive) ...[
                 const SizedBox(height: 12),
 
@@ -409,6 +426,83 @@ class _CollectorFinanceScreenState
             }
           },
         ),
+      ),
+    );
+  }
+
+  Widget _buildMonthlyDeductions(String farmerId) {
+    final deductionsAsync = ref.watch(
+      financeMonthlyDeductionsProvider(farmerId),
+    );
+
+    return FinanceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Monthly deductions',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          deductionsAsync.when(
+            loading: () => const Center(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: CircularProgressIndicator(color: financeNavy),
+              ),
+            ),
+            error: (error, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FinanceInformation(
+                  message: ref
+                      .read(collectorDeductionRepositoryProvider)
+                      .getErrorMessage(error),
+                  error: true,
+                ),
+                TextButton(
+                  onPressed: () {
+                    ref.invalidate(financeMonthlyDeductionsProvider(farmerId));
+                  },
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+            data: (deductions) {
+              if (deductions.isEmpty) {
+                return const Text(
+                  'No deductions recorded this month.',
+                  style: TextStyle(color: financeSecondary, fontSize: 13),
+                );
+              }
+
+              final total = deductions.fold<double>(
+                0,
+                (sum, deduction) => sum + deduction.amount,
+              );
+
+              return Column(
+                children: [
+                  ...deductions.map(
+                    (deduction) => FinanceValueRow(
+                      label:
+                          '${deduction.categoryLabel} · '
+                          '${financeDate(deduction.occurredAt)}',
+                      value: financeMoney(deduction.amount),
+                    ),
+                  ),
+                  const Divider(color: financeBorder),
+                  FinanceValueRow(
+                    label: 'Total deductions',
+                    value: financeMoney(total),
+                    bold: true,
+                    valueColor: financeNavy,
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
