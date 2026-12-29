@@ -79,6 +79,37 @@ class _CollectorFinanceScreenState
     }
   }
 
+  Future<void> _openAddDeduction() async {
+    if (_openingForm) return;
+
+    final controller = ref.read(collectorLoanControllerProvider);
+    final farmer = controller.selectedFarmer;
+
+    if (farmer == null || !farmer.isActive) {
+      return;
+    }
+
+    _openingForm = true;
+
+    try {
+      await Navigator.of(context, rootNavigator: true).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => AddDeductionScreen(
+            farmer: farmer,
+            farmers: controller.farmers.toList(),
+          ),
+        ),
+      );
+
+      if (!mounted) return;
+
+      // Always refresh when returning, including when the system back button was used.
+      ref.invalidate(financeMonthlyDeductionsProvider);
+    } finally {
+      _openingForm = false;
+    }
+  }
+
   Future<void> _openRepayment(CollectorLoan loan) async {
     if (_openingForm || !loan.canRepay) return;
 
