@@ -12,6 +12,16 @@ import 'record_installment_screen.dart';
 
 import 'finance_widgets.dart';
 
+final financeMonthlyDeductionsProvider = FutureProvider.autoDispose
+    .family<List<CollectorDeduction>, String>((ref, farmerId) async {
+      final repository = ref.watch(collectorDeductionRepositoryProvider);
+
+      return repository.getDeductions(
+        farmerId: farmerId,
+        month: DateTime.now().toUtc(),
+      );
+    });
+
 // Finance tab body. The collector shell already provides the header and
 // bottom navigation, so this screen must not add its own Scaffold.
 class CollectorFinanceScreen extends ConsumerStatefulWidget {
