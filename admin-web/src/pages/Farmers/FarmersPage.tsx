@@ -135,7 +135,7 @@ export const FarmersPage: React.FC = () => {
       {/* 1. Header (Title, Subtitle & Action Buttons) */}
       <div className="self-stretch flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 overflow-hidden">
         <div className="flex-1 flex flex-col justify-start items-start gap-1 overflow-hidden">
-          <h1 className="self-stretch justify-start text-text-primary text-2xl sm:text-3xl font-bold font-['Inter'] tracking-tight">
+          <h1 className="font-display self-stretch justify-start text-text-primary text-2xl sm:text-[28px] font-bold tracking-tight">
             Farmers
           </h1>
           <div className="self-stretch justify-start text-text-secondary text-xs sm:text-sm font-normal font-['Inter']">
@@ -148,9 +148,9 @@ export const FarmersPage: React.FC = () => {
           <button
             type="button"
             onClick={handleExport}
-            className="flex-1 sm:flex-initial px-4 sm:px-5 py-3 sm:py-3.5 bg-surface-card rounded-xl outline outline-[1.50px] outline-offset-[-1.50px] outline-border-default hover:bg-slate-50 active:bg-slate-100 flex justify-center items-center gap-2 cursor-pointer transition-colors shadow-xs"
+            className="btn-secondary flex-1 sm:flex-initial px-5 py-3 flex justify-center items-center gap-2 cursor-pointer"
           >
-            <span className="text-brand-primary text-sm sm:text-base font-semibold font-['Inter']">
+            <span className="text-text-primary text-sm font-semibold">
               Export
             </span>
           </button>
@@ -159,9 +159,9 @@ export const FarmersPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/farmers/new')}
-            className="flex-1 sm:flex-initial px-4 sm:px-5 py-3 sm:py-3.5 bg-brand-primary hover:bg-brand-primary-hover active:bg-emerald-800 rounded-xl flex justify-center items-center gap-2 cursor-pointer transition-colors shadow-xs text-white"
+            className="btn-primary flex-1 sm:flex-initial px-5 py-3 flex justify-center items-center gap-2 cursor-pointer text-white"
           >
-            <span className="text-text-on-primary text-sm sm:text-base font-semibold font-['Inter']">
+            <span className="text-white text-sm font-semibold">
               Add farmer
             </span>
           </button>
@@ -232,7 +232,7 @@ export const FarmersPage: React.FC = () => {
       </div>
 
       {/* 3. Farmers Data Table */}
-      <div className="self-stretch bg-surface-card rounded-2xl outline outline-1 outline-offset-[-1px] outline-border-default flex flex-col justify-start items-start overflow-hidden shadow-xs">
+      <div className="tl-card self-stretch flex flex-col justify-start items-start overflow-hidden">
         <div className="w-full overflow-x-auto">
           <div className="min-w-[760px] w-full">
             {/* Table Header */}
