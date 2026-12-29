@@ -499,6 +499,14 @@ public sealed class SettlementService : ISettlementService
             await _db.Database.BeginTransactionAsync(
                 IsolationLevel.Serializable, ct);
 
+        var farmerIdForLock = await _db.Settlements
+            .Where(x => x.Id == settlementId)
+            .Select(x => x.FarmerId)
+            .SingleOrDefaultAsync(ct);
+        if (farmerIdForLock != Guid.Empty)
+            await _db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT \"Id\" FROM \"Farmers\" WHERE \"Id\" = {farmerIdForLock} FOR UPDATE", ct);
+
         var settlement = await _db.Settlements
             .Include(x => x.Farmer)
                 .ThenInclude(x => x.User)

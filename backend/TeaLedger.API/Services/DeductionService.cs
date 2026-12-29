@@ -1,4 +1,7 @@
 using System.Data;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using TeaLedger.API.Data;
 using TeaLedger.API.DTOs.Deductions;
@@ -124,10 +127,11 @@ public sealed class DeductionService : IDeductionService
         CreatedAt = x.CreatedAt
     };
 
-    public async Task<DeductionDto> CreateAsync(
+    public async Task<DeductionCreateResult> CreateAsync(
         Guid collectorUserId,
         Guid farmerId,
         CreateDeductionDto input,
+        Guid idempotencyKey,
         CancellationToken ct)
     {
         if (!Enum.IsDefined(input.Category))
@@ -155,20 +159,37 @@ public sealed class DeductionService : IDeductionService
             input.Quantity,
             input.UnitPrice);
 
-        var now = DateTime.UtcNow;
-        var occurredAt =
-            input.OccurredAt?.ToUniversalTime() ?? now;
+        var requestTime = DateTime.UtcNow;
+        var occurredAt = input.OccurredAt?.ToUniversalTime() ?? requestTime;
 
-        if (occurredAt > now.AddMinutes(5))
+        if (occurredAt > requestTime.AddMinutes(5))
             throw new ArgumentException(
                 "Deduction date cannot be in the future.");
 
         var collectorId = await GetCollectorIdAsync(
             collectorUserId, ct);
 
+        var canonical = JsonSerializer.Serialize(new
+        {
+            FarmerId = farmerId,
+            Category = (int)input.Category,
+            Description = input.Description.Trim(),
+            input.Quantity,
+            Unit = input.Unit.Trim(),
+            input.UnitPrice,
+            OccurredAt = occurredAt,
+            Notes = string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim()
+        });
+        var requestHash = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
+
         await using var transaction =
             await _db.Database.BeginTransactionAsync(
                 IsolationLevel.Serializable, ct);
+
+        // Acquire the common serialization lock before reading settlement state.
+        await _db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT \"Id\" FROM \"Farmers\" WHERE \"Id\" = {farmerId} FOR UPDATE", ct);
 
         var farmer = await _db.Farmers
             .Include(x => x.User)
@@ -181,9 +202,35 @@ public sealed class DeductionService : IDeductionService
             throw new InvalidOperationException(
                 "Farmer is not assigned to this collector.");
 
+        var existing = await _db.Deductions
+            .Include(x => x.Farmer).ThenInclude(x => x.User)
+            .SingleOrDefaultAsync(x => x.CollectorId == collectorId &&
+                x.IdempotencyKey == idempotencyKey, ct);
+        if (existing is not null)
+        {
+            if (!string.Equals(existing.RequestHash, requestHash, StringComparison.Ordinal))
+                throw new InvalidOperationException("IDEMPOTENCY_KEY_REUSED: This key was already used with a different request.");
+            _db.Entry(existing).State = EntityState.Detached;
+            // Controller distinguishes a replay from a newly created record.
+            // Set through scoped HttpContext is deliberately avoided in services;
+            // the result is identified by existing ID via a response wrapper instead.
+            await transaction.CommitAsync(ct);
+            return new DeductionCreateResult(Map(existing), true);
+        }
+
+        var year = occurredAt.Year;
+        var month = occurredAt.Month;
+        var lockedSettlement = await _db.Settlements.AnyAsync(x =>
+            x.FarmerId == farmerId && x.Year == year && x.Month == month &&
+            x.Status == SettlementStatus.Paid, ct);
+        if (lockedSettlement)
+            throw new InvalidOperationException($"SETTLEMENT_PERIOD_LOCKED:{year}:{month}");
+
         if (!farmer.IsActive || !farmer.User.IsActive)
             throw new InvalidOperationException(
                 "Cannot record a deduction for an inactive farmer.");
+
+        var now = DateTime.UtcNow;
 
         var deduction = new Deduction
         {
@@ -198,6 +245,8 @@ public sealed class DeductionService : IDeductionService
             Amount = amount,
             OccurredAt = occurredAt,
             CreatedByUserId = collectorUserId,
+            IdempotencyKey = idempotencyKey,
+            RequestHash = requestHash,
             Notes = string.IsNullOrWhiteSpace(input.Notes)
                 ? null
                 : input.Notes.Trim(),
@@ -244,7 +293,7 @@ public sealed class DeductionService : IDeductionService
 
         deduction.Farmer = farmer;
 
-        return Map(deduction);
+        return new DeductionCreateResult(Map(deduction), false);
     }
 
     public async Task<IReadOnlyList<DeductionDto>> GetCollectorAsync(
