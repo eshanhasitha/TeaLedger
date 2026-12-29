@@ -209,7 +209,26 @@ class _CollectorFinanceScreenState
       child: RefreshIndicator(
         color: financeNavy,
 
-        onRefresh: controller.initialize,
+        onRefresh: () async {
+          await controller.initialize();
+
+          if (!mounted) return;
+
+          final farmer = controller.selectedFarmer;
+
+          if (farmer != null) {
+            await ref
+                .refresh(
+                  financeMonthlyDeductionsProvider(farmer.farmerId).future,
+                )
+                .then<void>(
+                  (_) {},
+                  onError: (Object error, StackTrace stack) {
+                    // The provider exposes the error in the UI.
+                  },
+                );
+          }
+        },
 
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -431,9 +450,7 @@ class _CollectorFinanceScreenState
   }
 
   Widget _buildMonthlyDeductions(String farmerId) {
-    final state = ref.watch(
-      financeMonthlyDeductionsProvider(farmerId),
-    );
+    final state = ref.watch(financeMonthlyDeductionsProvider(farmerId));
 
     return FinanceCard(
       child: Column(
@@ -441,19 +458,14 @@ class _CollectorFinanceScreenState
         children: [
           const Text(
             'Deductions · This month',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           state.when(
             loading: () => const Padding(
               padding: EdgeInsets.all(16),
               child: Center(
-                child: CircularProgressIndicator(
-                  color: financeNavy,
-                ),
+                child: CircularProgressIndicator(color: financeNavy),
               ),
             ),
             error: (error, stackTrace) => Column(
@@ -463,16 +475,11 @@ class _CollectorFinanceScreenState
                   ref
                       .read(collectorDeductionRepositoryProvider)
                       .getErrorMessage(error),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: financeRed,
-                  ),
+                  style: const TextStyle(fontSize: 13, color: financeRed),
                 ),
                 TextButton(
                   onPressed: () {
-                    ref.invalidate(
-                      financeMonthlyDeductionsProvider(farmerId),
-                    );
+                    ref.invalidate(financeMonthlyDeductionsProvider(farmerId));
                   },
                   child: const Text('Retry'),
                 ),
@@ -482,10 +489,7 @@ class _CollectorFinanceScreenState
               if (deductions.isEmpty) {
                 return const Text(
                   'No deductions recorded this month.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: financeSecondary,
-                  ),
+                  style: TextStyle(fontSize: 13, color: financeSecondary),
                 );
               }
 
@@ -498,14 +502,13 @@ class _CollectorFinanceScreenState
                 children: [
                   ...deductions.map(
                     (deduction) => FinanceValueRow(
-                      label: '${deduction.categoryLabel}\n'
+                      label:
+                          '${deduction.categoryLabel}\n'
                           '${financeDate(deduction.occurredAt)}',
                       value: financeMoney(deduction.amount),
                     ),
                   ),
-                  const Divider(
-                    color: financeBorder,
-                  ),
+                  const Divider(color: financeBorder),
                   FinanceValueRow(
                     label: 'Total deductions',
                     value: financeMoney(total),
