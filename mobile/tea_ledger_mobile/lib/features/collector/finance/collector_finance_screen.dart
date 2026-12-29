@@ -431,7 +431,7 @@ class _CollectorFinanceScreenState
   }
 
   Widget _buildMonthlyDeductions(String farmerId) {
-    final deductionsAsync = ref.watch(
+    final state = ref.watch(
       financeMonthlyDeductionsProvider(farmerId),
     );
 
@@ -440,29 +440,39 @@ class _CollectorFinanceScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Monthly deductions',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            'Deductions · This month',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 8),
-          deductionsAsync.when(
-            loading: () => const Center(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: CircularProgressIndicator(color: financeNavy),
+          state.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: financeNavy,
+                ),
               ),
             ),
-            error: (error, _) => Column(
+            error: (error, stackTrace) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                FinanceInformation(
-                  message: ref
+                Text(
+                  ref
                       .read(collectorDeductionRepositoryProvider)
                       .getErrorMessage(error),
-                  error: true,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: financeRed,
+                  ),
                 ),
                 TextButton(
                   onPressed: () {
-                    ref.invalidate(financeMonthlyDeductionsProvider(farmerId));
+                    ref.invalidate(
+                      financeMonthlyDeductionsProvider(farmerId),
+                    );
                   },
                   child: const Text('Retry'),
                 ),
@@ -472,26 +482,30 @@ class _CollectorFinanceScreenState
               if (deductions.isEmpty) {
                 return const Text(
                   'No deductions recorded this month.',
-                  style: TextStyle(color: financeSecondary, fontSize: 13),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: financeSecondary,
+                  ),
                 );
               }
 
               final total = deductions.fold<double>(
                 0,
-                (sum, deduction) => sum + deduction.amount,
+                (sum, item) => sum + item.amount,
               );
 
               return Column(
                 children: [
                   ...deductions.map(
                     (deduction) => FinanceValueRow(
-                      label:
-                          '${deduction.categoryLabel} · '
+                      label: '${deduction.categoryLabel}\n'
                           '${financeDate(deduction.occurredAt)}',
                       value: financeMoney(deduction.amount),
                     ),
                   ),
-                  const Divider(color: financeBorder),
+                  const Divider(
+                    color: financeBorder,
+                  ),
                   FinanceValueRow(
                     label: 'Total deductions',
                     value: financeMoney(total),
