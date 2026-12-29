@@ -132,6 +132,11 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<Deduction>()
             .HasIndex(x => x.OccurredAt);
 
+        modelBuilder.Entity<Deduction>()
+            .HasIndex(x => new { x.CollectorId, x.IdempotencyKey })
+            .IsUnique()
+            .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
         modelBuilder.Entity<Loan>()
             .HasIndex(x => x.FarmerId);
 

@@ -54,6 +54,8 @@ public sealed class DeductionConfiguration
         entity.Property(x => x.Notes)
             .HasMaxLength(500);
 
+        entity.Property(x => x.RequestHash).HasMaxLength(64);
+
         entity.HasOne(x => x.Farmer)
             .WithMany()
             .HasForeignKey(x => x.FarmerId)
