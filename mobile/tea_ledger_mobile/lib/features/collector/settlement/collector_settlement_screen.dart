@@ -659,7 +659,7 @@ class _MonthPickerDialogState
         mainAxisSize: MainAxisSize.min,
         children: [
           DropdownButtonFormField<int>(
-            value: _year,
+            initialValue: _year,
             decoration: const InputDecoration(
               labelText: 'Year',
             ),
@@ -680,7 +680,7 @@ class _MonthPickerDialogState
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<int>(
-            value: _month,
+            initialValue: _month,
             decoration: const InputDecoration(
               labelText: 'Month',
             ),
