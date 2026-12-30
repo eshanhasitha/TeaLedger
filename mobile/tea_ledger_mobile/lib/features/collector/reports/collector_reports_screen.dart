@@ -35,6 +35,26 @@ class _CollectorReportsScreenState
   bool _showAllFarmers = false;
   bool _showAllLoans = false;
 
+  bool _visible = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    // The shell keeps this tab alive in the background and turns its tickers
+    // off. Load the report again when the collector comes back to it, because
+    // a collection or loan may have been recorded in the meantime.
+    final visible = TickerMode.valuesOf(context).enabled;
+    final returned = visible && !_visible;
+    _visible = visible;
+
+    if (returned) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.invalidate(collectorReportProvider);
+      });
+    }
+  }
+
   String _weight(double value) => '${_numberFormat.format(value)} kg';
 
   Future<void> _refresh() async {
