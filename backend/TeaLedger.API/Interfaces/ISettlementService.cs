@@ -29,6 +29,23 @@ public interface ISettlementService
         Guid collectorUserId,
         CancellationToken ct);
 
+    Task<IReadOnlyList<SettlementDto>> GetCollectorMonthlySettlementsAsync(
+        Guid collectorUserId,
+        int year,
+        int month,
+        CancellationToken ct);
+
+    Task<SettlementDto> GetCollectorSettlementAsync(
+        Guid collectorUserId,
+        Guid settlementId,
+        CancellationToken ct);
+
+    Task<GenerateCollectorSettlementsResultDto>
+        GenerateCollectorSettlementsAsync(
+            Guid collectorUserId,
+            GenerateCollectorSettlementsDto input,
+            CancellationToken ct);
+
     Task<SettlementDto> GetFarmerSettlementAsync(
         Guid farmerUserId,
         Guid settlementId,
