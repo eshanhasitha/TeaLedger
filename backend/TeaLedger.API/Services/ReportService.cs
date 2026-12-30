@@ -8,6 +8,7 @@ namespace TeaLedger.API.Services;
 public sealed class ReportService
 {
     private readonly ApplicationDbContext _db;
+    private static readonly TimeSpan SriLankaOffset = TimeSpan.FromMinutes(330);
 
     public ReportService(ApplicationDbContext db)
     {
@@ -300,5 +301,152 @@ public sealed class ReportService
             .Where(x => x.UserId == userId)
             .Select(x => (Guid?)x.Id)
             .SingleOrDefaultAsync(ct);
+    }
+
+    private static DateOnly GetSriLankaDate(DateTime utcDateTime) =>
+        DateOnly.FromDateTime(utcDateTime.Add(SriLankaOffset));
+
+    private static DateTime SriLankaDateToUtc(DateOnly date)
+    {
+        var localDateTime = date.ToDateTime(
+            TimeOnly.MinValue,
+            DateTimeKind.Unspecified);
+
+        return new DateTimeOffset(localDateTime, SriLankaOffset).UtcDateTime;
+    }
+
+    public async Task<CollectorReportSummaryDto> GetCollectorReportSummaryAsync(
+        Guid collectorId,
+        CancellationToken ct)
+    {
+        var nowUtc = DateTime.UtcNow;
+        var today = GetSriLankaDate(nowUtc);
+        var currentMonth = new DateOnly(today.Year, today.Month, 1);
+        var previousMonth = currentMonth.AddMonths(-1);
+        var firstChartMonth = currentMonth.AddMonths(-5);
+        var firstChartDay = today.AddDays(-6);
+        var reportStartUtc = SriLankaDateToUtc(firstChartMonth);
+        var reportEndUtc = SriLankaDateToUtc(today.AddDays(1));
+
+        var collectionRows = await _db.Collections
+            .AsNoTracking()
+            .Where(x =>
+                x.CollectorId == collectorId &&
+                (x.Status == CollectionStatus.Collected ||
+                 x.Status == CollectionStatus.Synced) &&
+                x.CollectedAt >= reportStartUtc &&
+                x.CollectedAt < reportEndUtc &&
+                x.CollectedAt <= nowUtc)
+            .Select(x => new
+            {
+                x.FarmerId,
+                FarmerName = x.Farmer.User.FullName,
+                x.FinalWeight,
+                x.CollectedAt
+            })
+            .ToListAsync(ct);
+
+        var collections = collectionRows
+            .Select(x => new
+            {
+                x.FarmerId,
+                x.FarmerName,
+                x.FinalWeight,
+                Date = GetSriLankaDate(x.CollectedAt)
+            })
+            .ToList();
+
+        var collectedToday = collections
+            .Where(x => x.Date == today)
+            .Sum(x => x.FinalWeight);
+
+        var currentMonthCollections = collections
+            .Where(x => x.Date >= currentMonth && x.Date <= today)
+            .ToList();
+        var collectedThisMonth = currentMonthCollections.Sum(x => x.FinalWeight);
+        var collectedPreviousMonth = collections
+            .Where(x => x.Date >= previousMonth && x.Date < currentMonth)
+            .Sum(x => x.FinalWeight);
+
+        var dailyTotals = collections
+            .Where(x => x.Date >= firstChartDay && x.Date <= today)
+            .GroupBy(x => x.Date)
+            .ToDictionary(x => x.Key, x => x.Sum(row => row.FinalWeight));
+        var dailyCollections = Enumerable.Range(0, 7)
+            .Select(index =>
+            {
+                var date = firstChartDay.AddDays(index);
+                return new DailyCollectionSummaryDto(
+                    date,
+                    dailyTotals.GetValueOrDefault(date));
+            })
+            .ToList();
+
+        var monthlyTotals = collections
+            .GroupBy(x => new { x.Date.Year, x.Date.Month })
+            .ToDictionary(
+                x => (x.Key.Year, x.Key.Month),
+                x => x.Sum(row => row.FinalWeight));
+        var monthlyCollections = Enumerable.Range(0, 6)
+            .Select(index =>
+            {
+                var month = firstChartMonth.AddMonths(index);
+                return new MonthlyCollectionSummaryDto(
+                    month.Year,
+                    month.Month,
+                    monthlyTotals.GetValueOrDefault((month.Year, month.Month)));
+            })
+            .ToList();
+
+        var farmerCollections = currentMonthCollections
+            .GroupBy(x => new { x.FarmerId, x.FarmerName })
+            .Select(x => new FarmerCollectionSummaryDto(
+                x.Key.FarmerId,
+                x.Key.FarmerName,
+                x.Sum(row => row.FinalWeight),
+                x.Count()))
+            .OrderByDescending(x => x.TotalWeightKg)
+            .ThenBy(x => x.FarmerName)
+            .ToList();
+
+        var loanRows = await _db.Loans
+            .AsNoTracking()
+            .Where(x => x.CollectorId == collectorId && x.Status == LoanStatus.Active)
+            .Select(x => new
+            {
+                x.FarmerId,
+                FarmerName = x.Farmer.User.FullName,
+                x.PrincipalAmount,
+                RepaidAmount = x.Repayments.Sum(r => (decimal?)r.Amount) ?? 0m
+            })
+            .ToListAsync(ct);
+
+        var outstandingLoans = loanRows
+            .Select(x => new
+            {
+                x.FarmerId,
+                x.FarmerName,
+                Outstanding = Math.Max(0m, x.PrincipalAmount - x.RepaidAmount)
+            })
+            .Where(x => x.Outstanding > 0m)
+            .GroupBy(x => new { x.FarmerId, x.FarmerName })
+            .Select(x => new FarmerOutstandingLoanDto(
+                x.Key.FarmerId,
+                x.Key.FarmerName,
+                x.Sum(row => row.Outstanding),
+                x.Count()))
+            .OrderByDescending(x => x.OutstandingBalance)
+            .ThenBy(x => x.FarmerName)
+            .ToList();
+
+        return new CollectorReportSummaryDto(
+            today,
+            collectedToday,
+            collectedThisMonth,
+            collectedPreviousMonth,
+            dailyCollections,
+            monthlyCollections,
+            farmerCollections,
+            outstandingLoans);
     }
 }
