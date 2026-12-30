@@ -43,7 +43,8 @@ class DashboardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 60,
+      // Grows when the phone uses a larger text size.
+      constraints: const BoxConstraints(minHeight: 60),
 
       padding: const EdgeInsets.symmetric(horizontal: 16),
 
@@ -65,42 +66,47 @@ class DashboardHeader extends StatelessWidget {
           const SizedBox(width: 10),
 
           Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            // Keeps each line whole on narrow phones instead of wrapping it.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
 
-              crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
 
-              children: [
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: 'Tea',
-                        style: TextStyle(color: green),
-                      ),
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'Tea',
+                          style: TextStyle(color: green),
+                        ),
 
-                      TextSpan(text: 'Ledger'),
-                    ],
+                        TextSpan(text: 'Ledger'),
+                      ],
+                    ),
+
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: primaryColor,
+                    ),
                   ),
 
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: primaryColor,
-                  ),
-                ),
+                  Text(
+                    roleLabel.toUpperCase(),
 
-                Text(
-                  roleLabel.toUpperCase(),
-
-                  style: const TextStyle(
-                    fontSize: 9,
-                    letterSpacing: 0.8,
-                    color: Color(0xFF737B85),
-                    fontWeight: FontWeight.w600,
+                    style: const TextStyle(
+                      fontSize: 9,
+                      letterSpacing: 0.8,
+                      color: Color(0xFF737B85),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
 

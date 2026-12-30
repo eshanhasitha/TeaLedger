@@ -33,6 +33,7 @@ import '../features/farmer/settlements/farmer_settlements_screen.dart';
 import '../features/collector/collections/record_collection_screen.dart';
 import '../features/collector/sync/sync_status_screen.dart';
 import '../features/collector/finance/collector_finance_screen.dart';
+import '../features/collector/reports/collector_reports_screen.dart';
 import '../features/collector/settlement/collector_settlement_repository.dart';
 import '../features/collector/settlement/collector_settlement_screen.dart';
 import '../features/collector/settlement/tea_price/tea_price_controller.dart';
@@ -362,8 +363,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/collector/reports',
-                builder: (context, state) =>
-                    const DashboardSectionPlaceholder(title: 'Reports'),
+                builder: (context, state) => const CollectorReportsScreen(),
               ),
             ],
           ),
