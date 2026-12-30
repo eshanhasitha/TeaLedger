@@ -365,4 +365,20 @@ public sealed class ReportsController : ControllerBase
             return BadRequest(new { message = ex.Message });
         }
     }
+
+    [HttpGet("collector/summary")]
+    [Authorize(Policy = AuthorizationPolicies.CollectorOnly)]
+    public async Task<IActionResult> MyCollectorSummary(CancellationToken ct)
+    {
+        var collectorId = await _reports.GetCollectorIdForUserAsync(
+            CurrentUserId(), ct);
+
+        if (collectorId is null)
+            return NotFound(new { message = "Collector profile not found." });
+
+        var report = await _reports.GetCollectorReportSummaryAsync(
+            collectorId.Value, ct);
+
+        return Ok(report);
+    }
 }
