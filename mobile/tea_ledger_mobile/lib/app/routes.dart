@@ -33,6 +33,9 @@ import '../features/farmer/settlements/farmer_settlements_screen.dart';
 import '../features/collector/collections/record_collection_screen.dart';
 import '../features/collector/sync/sync_status_screen.dart';
 import '../features/collector/finance/collector_finance_screen.dart';
+import '../features/collector/settlement/collector_settlement_repository.dart';
+import '../features/collector/settlement/collector_settlement_screen.dart';
+import '../features/collector/settlement/tea_price/tea_price_controller.dart';
 import '../features/collector/settlement/tea_price/monthly_tea_price_screen.dart';
 
 import '../features/collector/collection_requests/collection_request_model.dart';
@@ -324,8 +327,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/collector/settlement',
-                builder: (context, state) =>
-                    const DashboardSectionPlaceholder(title: 'Settlements'),
+                builder: (context, state) => CollectorSettlementScreen(
+                  repository: ref.read(collectorSettlementRepositoryProvider),
+                  loadMonthlyPrice: (year, month) async {
+                    final prices = await ref
+                        .read(teaPriceRepositoryProvider)
+                        .getPriceHistory();
+
+                    for (final price in prices) {
+                      if (price.year == year && price.month == month) {
+                        return price.pricePerKg;
+                      }
+                    }
+
+                    return null;
+                  },
+                  openMonthlyPriceScreen: (context) async {
+                    await GoRouter.of(
+                      context,
+                    ).push<void>('/collector/settlement/tea-price');
+                  },
+                ),
                 routes: [
                   GoRoute(
                     path: 'tea-price',
