@@ -9,8 +9,8 @@ export const OpenRequestsPanel: React.FC<OpenRequestsPanelProps> = ({ requests }
   const safeRequests = Array.isArray(requests) ? requests : [];
 
   return (
-    <div className="w-full lg:w-[360px] p-5 bg-white rounded-xl border border-[#DCE2DC] flex flex-col justify-start items-start gap-3">
-      <div className="text-[#17201B] text-base font-semibold">
+    <div className="tl-card w-full lg:w-[360px] p-5 flex flex-col justify-start items-start gap-3">
+      <div className="font-display text-[#17201B] text-base font-bold">
         Open tea-ready requests
       </div>
 

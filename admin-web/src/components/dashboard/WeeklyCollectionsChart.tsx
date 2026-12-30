@@ -11,8 +11,8 @@ export const WeeklyCollectionsChart: React.FC<WeeklyCollectionsChartProps> = ({ 
   const chartHeightPx = 160;
 
   return (
-    <div className="flex-1 p-5 bg-white rounded-xl border border-[#DCE2DC] flex flex-col justify-start items-start gap-3.5">
-      <div className="text-[#17201B] text-base font-semibold">
+    <div className="tl-card flex-1 p-5 flex flex-col justify-start items-start gap-3.5">
+      <div className="font-display text-[#17201B] text-base font-bold">
         Verified collections, last 7 days (kg)
       </div>
 

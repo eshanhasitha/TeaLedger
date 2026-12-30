@@ -96,7 +96,7 @@ export const AppLayout: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F4F6F3] font-['Inter',sans-serif]">
+    <div className="flex min-h-screen bg-contour font-sans">
       {/* Sidebar Navigation */}
       <Sidebar
         mobileOpen={mobileMenuOpen}
