@@ -87,6 +87,15 @@ class ApiEndpoints {
   static String farmerSettlementDetail(String settlementId) =>
       '$farmerSettlements/$settlementId';
 
+  // Collector monthly settlements.
+  static const String collectorSettlements = '/api/settlements/collector';
+
+  static String collectorSettlementDetail(String id) =>
+      '$collectorSettlements/$id';
+
+  static const String generateCollectorSettlements =
+      '$collectorSettlements/generate';
+
   static const String recoveryStatus = '/api/recovery/status';
 
   static const String generateRecoveryCodes = '/api/recovery/generate';
