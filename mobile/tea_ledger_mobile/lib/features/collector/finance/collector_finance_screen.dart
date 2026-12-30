@@ -4,10 +4,23 @@ import 'package:material_ui/material_ui.dart';
 import 'collector_loan_controller.dart';
 import 'collector_loan_model.dart';
 
+import 'add_deduction_screen.dart';
 import 'add_loan_screen.dart';
+import 'collector_deduction_model.dart';
+import 'collector_deduction_repository.dart';
 import 'record_installment_screen.dart';
 
 import 'finance_widgets.dart';
+
+final financeMonthlyDeductionsProvider = FutureProvider.autoDispose
+    .family<List<CollectorDeduction>, String>((ref, farmerId) async {
+      final repository = ref.watch(collectorDeductionRepositoryProvider);
+
+      return repository.getDeductions(
+        farmerId: farmerId,
+        month: DateTime.now().toUtc(),
+      );
+    });
 
 // Finance tab body. The collector shell already provides the header and
 // bottom navigation, so this screen must not add its own Scaffold.
@@ -61,6 +74,37 @@ class _CollectorFinanceScreenState
       if (created == true) {
         await controller.loadLoans();
       }
+    } finally {
+      _openingForm = false;
+    }
+  }
+
+  Future<void> _openAddDeduction() async {
+    if (_openingForm) return;
+
+    final controller = ref.read(collectorLoanControllerProvider);
+    final farmer = controller.selectedFarmer;
+
+    if (farmer == null || !farmer.isActive) {
+      return;
+    }
+
+    _openingForm = true;
+
+    try {
+      await Navigator.of(context, rootNavigator: true).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => AddDeductionScreen(
+            farmer: farmer,
+            farmers: controller.farmers.toList(),
+          ),
+        ),
+      );
+
+      if (!mounted) return;
+
+      // Always refresh when returning, including when the system back button was used.
+      ref.invalidate(financeMonthlyDeductionsProvider);
     } finally {
       _openingForm = false;
     }
@@ -165,7 +209,26 @@ class _CollectorFinanceScreenState
       child: RefreshIndicator(
         color: financeNavy,
 
-        onRefresh: controller.initialize,
+        onRefresh: () async {
+          await controller.initialize();
+
+          if (!mounted) return;
+
+          final farmer = controller.selectedFarmer;
+
+          if (farmer != null) {
+            await ref
+                .refresh(
+                  financeMonthlyDeductionsProvider(farmer.farmerId).future,
+                )
+                .then<void>(
+                  (_) {},
+                  onError: (Object error, StackTrace stack) {
+                    // The provider exposes the error in the UI.
+                  },
+                );
+          }
+        },
 
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -273,6 +336,23 @@ class _CollectorFinanceScreenState
                 ),
               ),
 
+              const SizedBox(height: 12),
+
+              FinancePrimaryButton(
+                label: 'Add deduction',
+                icon: Icons.add_rounded,
+                onPressed:
+                    controller.isLoading ||
+                        controller.error != null ||
+                        !farmer.isActive
+                    ? null
+                    : _openAddDeduction,
+              ),
+
+              const SizedBox(height: 12),
+
+              _buildMonthlyDeductions(farmer.farmerId),
+
               if (!farmer.isActive) ...[
                 const SizedBox(height: 12),
 
@@ -365,6 +445,81 @@ class _CollectorFinanceScreenState
             }
           },
         ),
+      ),
+    );
+  }
+
+  Widget _buildMonthlyDeductions(String farmerId) {
+    final state = ref.watch(financeMonthlyDeductionsProvider(farmerId));
+
+    return FinanceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Deductions · This month',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          state.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(
+                child: CircularProgressIndicator(color: financeNavy),
+              ),
+            ),
+            error: (error, stackTrace) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  ref
+                      .read(collectorDeductionRepositoryProvider)
+                      .getErrorMessage(error),
+                  style: const TextStyle(fontSize: 13, color: financeRed),
+                ),
+                TextButton(
+                  onPressed: () {
+                    ref.invalidate(financeMonthlyDeductionsProvider(farmerId));
+                  },
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+            data: (deductions) {
+              if (deductions.isEmpty) {
+                return const Text(
+                  'No deductions recorded this month.',
+                  style: TextStyle(fontSize: 13, color: financeSecondary),
+                );
+              }
+
+              final total = deductions.fold<double>(
+                0,
+                (sum, item) => sum + item.amount,
+              );
+
+              return Column(
+                children: [
+                  ...deductions.map(
+                    (deduction) => FinanceValueRow(
+                      label:
+                          '${deduction.categoryLabel}\n'
+                          '${financeDate(deduction.occurredAt)}',
+                      value: financeMoney(deduction.amount),
+                    ),
+                  ),
+                  const Divider(color: financeBorder),
+                  FinanceValueRow(
+                    label: 'Total deductions',
+                    value: financeMoney(total),
+                    bold: true,
+                    valueColor: financeNavy,
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }

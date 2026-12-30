@@ -53,7 +53,7 @@ class _TeaLedgerAppState extends ConsumerState<TeaLedgerApp> {
       locale: locale,
       localizationsDelegates: [
         flutter_l10n.GlobalWidgetsLocalizations.delegate,
-        ...flutter_l10n.GlobalMaterialLocalizations.delegates,
+        ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: const [Locale('en'), Locale('si')],
     );

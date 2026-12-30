@@ -76,6 +76,12 @@ class ApiEndpoints {
 
   static const String farmerDeductions = '/api/deductions/farmer';
 
+  // Collector deductions.
+  static const String collectorDeductions = '/api/deductions/collector';
+
+  static String createFarmerDeduction(String farmerId) =>
+      '/api/deductions/farmers/$farmerId';
+
   static const String farmerSettlements = '/api/settlements/farmer';
 
   static String farmerSettlementDetail(String settlementId) =>
