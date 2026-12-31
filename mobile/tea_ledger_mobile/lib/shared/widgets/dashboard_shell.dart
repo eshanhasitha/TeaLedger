@@ -237,6 +237,7 @@ class CollectorShellScaffold extends ConsumerWidget {
     this.isRecordCollection = false,
     this.isMonthlyTeaPrice = false,
     this.isCollectionRequests = false,
+    this.isRequestDetails = false,
   });
 
   final StatefulNavigationShell navigationShell;
@@ -244,6 +245,7 @@ class CollectorShellScaffold extends ConsumerWidget {
   final bool isRecordCollection;
   final bool isMonthlyTeaPrice;
   final bool isCollectionRequests;
+  final bool isRequestDetails;
 
   // Position of the Settlement tab in CollectorDashboardScreen.navItems.
   static const _settlementIndex = 3;
@@ -281,8 +283,8 @@ class CollectorShellScaffold extends ConsumerWidget {
     final fullName = auth.user?.fullName ?? 'Collector';
 
     // Monthly Tea Price belongs to Settlement, even when it is opened from
-    // the Today dashboard. Collection Requests always belongs to Today.
-    final selectedIndex = isCollectionRequests
+    // the Today dashboard. Collection requests always belong to Today.
+    final selectedIndex = isCollectionRequests || isRequestDetails
         ? 0
         : isMonthlyTeaPrice
         ? _settlementIndex
@@ -296,7 +298,14 @@ class CollectorShellScaffold extends ConsumerWidget {
 
         child: Column(
           children: [
-            if (isCollectionRequests)
+            if (isRequestDetails)
+              _buildPageHeader(
+                context,
+                fullName,
+                title: 'Request Details',
+                fallbackRoute: '/collector/requests',
+              )
+            else if (isCollectionRequests)
               _buildPageHeader(
                 context,
                 fullName,
