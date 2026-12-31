@@ -96,18 +96,28 @@ class CollectionRequestRepository {
     return requests;
   }
 
+  // The server returns the complete list, so requests that are missing from it
+  // are removed from this device as well.
   Future<void> _cacheRows(List<dynamic> rows) async {
     final db = await LocalDatabase.instance.database;
-    final batch = db.batch();
-    for (final row in rows) {
-      if (row is! Map || row['id'] == null) continue;
-      batch.insert(
+    await db.transaction((txn) async {
+      await txn.delete(
         DatabaseTables.cachedCollectionRequests,
-        _cacheEntry(row),
-        conflictAlgorithm: ConflictAlgorithm.replace,
+        where: 'collectorUserId = ?',
+        whereArgs: [collectorUserId],
       );
-    }
-    await batch.commit(noResult: true);
+
+      final batch = txn.batch();
+      for (final row in rows) {
+        if (row is! Map || row['id'] == null) continue;
+        batch.insert(
+          DatabaseTables.cachedCollectionRequests,
+          _cacheEntry(row),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await batch.commit(noResult: true);
+    });
   }
 
   Future<void> _cacheSingleRequest(Map<String, dynamic> row) async {
