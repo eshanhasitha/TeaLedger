@@ -96,6 +96,12 @@ class ApiEndpoints {
   static const String generateCollectorSettlements =
       '$collectorSettlements/generate';
 
+  // Collector reports.
+  static const String collectorReportSummary = '/api/reports/collector/summary';
+
+  static const String collectorCollectionsReport =
+      '/api/reports/collector/collections';
+
   static const String recoveryStatus = '/api/recovery/status';
 
   static const String generateRecoveryCodes = '/api/recovery/generate';
