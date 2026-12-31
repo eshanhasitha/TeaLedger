@@ -14,6 +14,7 @@ import '../features/farmer/profile/farmer_profile_screen.dart';
 import '../features/collector/profile/collector_profile_screen.dart';
 import '../features/authentication/presentation/change_password_screen.dart';
 import '../features/collector/collection_requests/collection_request_screen.dart';
+import '../features/collector/collection_requests/request_details_screen.dart';
 import '../features/collector/farmers/farmer_list_screen.dart';
 import '../features/collector/farmers/farmer_details_screen.dart';
 import '../features/collector/farmers/add_farmer_screen.dart';
@@ -252,6 +253,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             isMonthlyTeaPrice:
                 state.uri.path == '/collector/settlement/tea-price',
             isCollectionRequests: state.uri.path == '/collector/requests',
+            isRequestDetails: state.uri.path.startsWith('/collector/requests/'),
           );
         },
         branches: [
@@ -267,6 +269,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     path: 'requests',
                     builder: (context, state) =>
                         const CollectionRequestScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':requestId',
+                        builder: (context, state) => RequestDetailsScreen(
+                          requestId: state.pathParameters['requestId']!,
+                        ),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'record-collection',

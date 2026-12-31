@@ -5,6 +5,7 @@ import '../farmers/farmer_model.dart';
 
 import 'collector_loan_controller.dart';
 import 'finance_widgets.dart';
+import '../../../../shared/widgets/tea_ledger_confirm_dialog.dart';
 
 class AddLoanScreen extends ConsumerStatefulWidget {
   const AddLoanScreen({super.key, required this.farmer});
@@ -71,33 +72,10 @@ class _AddLoanScreenState extends ConsumerState<AddLoanScreen> {
 
     final amount = double.parse(_amountController.text.trim());
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showTeaLedgerConfirmDialog(
       context: context,
-
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Confirm loan'),
-
-          content: Text(
-            'Issue ${financeMoney(amount)} '
-            'to ${widget.farmer.fullName}?',
-          ),
-
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-
-              child: const Text('Cancel'),
-            ),
-
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-
-              child: const Text('Confirm'),
-            ),
-          ],
-        );
-      },
+      title: 'Confirm loan',
+      message: 'Issue ${financeMoney(amount)} to ${widget.farmer.fullName}?',
     );
 
     if (!mounted || confirmed != true || _saving) {
@@ -128,12 +106,10 @@ class _AddLoanScreenState extends ConsumerState<AddLoanScreen> {
         _saving = false;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Loan created successfully.'),
-
-          backgroundColor: financeGreen,
-        ),
+      showTeaLedgerMessage(
+        context,
+        'Loan created successfully.',
+        type: TeaLedgerMessageType.success,
       );
 
       Navigator.of(context).pop(true);

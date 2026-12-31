@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../shared/widgets/tea_ledger_confirm_dialog.dart';
 
 import 'farmer_controller.dart';
 
@@ -8,12 +9,10 @@ class AddFarmerScreen extends ConsumerStatefulWidget {
   const AddFarmerScreen({super.key});
 
   @override
-  ConsumerState<AddFarmerScreen> createState() =>
-      _AddFarmerScreenState();
+  ConsumerState<AddFarmerScreen> createState() => _AddFarmerScreenState();
 }
 
-class _AddFarmerScreenState
-    extends ConsumerState<AddFarmerScreen> {
+class _AddFarmerScreenState extends ConsumerState<AddFarmerScreen> {
   static const _navy = Color(0xFF193358);
   static const _background = Color(0xFFF5F7FA);
   static const _secondary = Color(0xFF64748B);
@@ -52,10 +51,7 @@ class _AddFarmerScreenState
   }
 
   String _normalizePhone(String value) {
-    var phone = value.replaceAll(
-      RegExp(r'[\s-]'),
-      '',
-    );
+    var phone = value.replaceAll(RegExp(r'[\s-]'), '');
 
     if (phone.startsWith('+94')) {
       phone = '0${phone.substring(3)}';
@@ -67,8 +63,7 @@ class _AddFarmerScreenState
   String? _validateName(String? value) {
     final name = value?.trim() ?? '';
 
-    if (name.length < 2 ||
-        name.length > 100) {
+    if (name.length < 2 || name.length > 100) {
       return 'Enter a valid full name.';
     }
 
@@ -110,9 +105,7 @@ class _AddFarmerScreenState
   }
 
   String? _validateFarmerCode(String? value) {
-    final code = (value ?? '')
-        .trim()
-        .replaceAll(' ', '');
+    final code = (value ?? '').trim().replaceAll(' ', '');
 
     if (code.length < 3 || code.length > 30) {
       return 'Farmer code must contain 3–30 characters.';
@@ -124,8 +117,7 @@ class _AddFarmerScreenState
   String? _validateAddress(String? value) {
     final address = value?.trim() ?? '';
 
-    if (address.length < 5 ||
-        address.length > 250) {
+    if (address.length < 5 || address.length > 250) {
       return 'Enter a valid address.';
     }
 
@@ -133,14 +125,9 @@ class _AddFarmerScreenState
   }
 
   String? _validateFarmSize(String? value) {
-    final size = double.tryParse(
-      value?.trim() ?? '',
-    );
+    final size = double.tryParse(value?.trim() ?? '');
 
-    if (size == null ||
-        !size.isFinite ||
-        size < 0.01 ||
-        size > 100000) {
+    if (size == null || !size.isFinite || size < 0.01 || size > 100000) {
       return 'Enter a valid farm size in hectares.';
     }
 
@@ -156,8 +143,7 @@ class _AddFarmerScreenState
       return;
     }
 
-    final repository =
-        ref.read(farmerRepositoryProvider);
+    final repository = ref.read(farmerRepositoryProvider);
 
     setState(() {
       _saving = true;
@@ -168,9 +154,7 @@ class _AddFarmerScreenState
       final farmer = await repository.createFarmer(
         fullName: _fullName.text,
 
-        phoneNumber: _normalizePhone(
-          _phoneNumber.text,
-        ),
+        phoneNumber: _normalizePhone(_phoneNumber.text),
 
         password: _password.text,
 
@@ -180,9 +164,7 @@ class _AddFarmerScreenState
 
         address: _address.text,
 
-        farmSizeHectares: double.parse(
-          _farmSize.text.trim(),
-        ),
+        farmSizeHectares: double.parse(_farmSize.text.trim()),
       );
 
       if (!mounted) return;
@@ -194,14 +176,10 @@ class _AddFarmerScreenState
         _saving = false;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${farmer.fullName} was added successfully.',
-          ),
-
-          backgroundColor: _green,
-        ),
+      showTeaLedgerMessage(
+        context,
+        '${farmer.fullName} was added successfully.',
+        type: TeaLedgerMessageType.success,
       );
 
       context.pop(true);
@@ -241,33 +219,21 @@ class _AddFarmerScreenState
           leading: IconButton(
             tooltip: 'Back',
 
-            onPressed: _saving
-                ? null
-                : () => context.pop(false),
+            onPressed: _saving ? null : () => context.pop(false),
 
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: 19,
-            ),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
           ),
 
           title: const Text(
             'Add farmer',
 
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
 
           bottom: const PreferredSize(
             preferredSize: Size.fromHeight(1),
 
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: _border,
-            ),
+            child: Divider(height: 1, thickness: 1, color: _border),
           ),
         ),
 
@@ -275,16 +241,12 @@ class _AddFarmerScreenState
           child: Form(
             key: _formKey,
 
-            autovalidateMode:
-                AutovalidateMode.onUserInteraction,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
 
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                16, 16, 16, 24,
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
 
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
 
               children: [
                 const Text(
@@ -335,17 +297,12 @@ class _AddFarmerScreenState
                 const SizedBox(height: 6),
 
                 TextButton(
-                  onPressed: _saving
-                      ? null
-                      : () => context.pop(false),
+                  onPressed: _saving ? null : () => context.pop(false),
 
                   child: const Text(
                     'Cancel',
 
-                    style: TextStyle(
-                      color: _navy,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    style: TextStyle(color: _navy, fontWeight: FontWeight.w500),
                   ),
                 ),
               ],
@@ -368,8 +325,7 @@ class _AddFarmerScreenState
           controller: _fullName,
           validator: _validateName,
 
-          textCapitalization:
-              TextCapitalization.words,
+          textCapitalization: TextCapitalization.words,
         ),
 
         const SizedBox(height: 14),
@@ -400,9 +356,7 @@ class _AddFarmerScreenState
           },
 
           suffixIcon: IconButton(
-            tooltip: _hidePassword
-                ? 'Show password'
-                : 'Hide password',
+            tooltip: _hidePassword ? 'Show password' : 'Hide password',
 
             onPressed: _saving
                 ? null
@@ -439,16 +393,13 @@ class _AddFarmerScreenState
           obscureText: _hideConfirmPassword,
 
           suffixIcon: IconButton(
-            tooltip: _hideConfirmPassword
-                ? 'Show password'
-                : 'Hide password',
+            tooltip: _hideConfirmPassword ? 'Show password' : 'Hide password',
 
             onPressed: _saving
                 ? null
                 : () {
                     setState(() {
-                      _hideConfirmPassword =
-                          !_hideConfirmPassword;
+                      _hideConfirmPassword = !_hideConfirmPassword;
                     });
                   },
 
@@ -478,8 +429,7 @@ class _AddFarmerScreenState
           controller: _farmerCode,
           validator: _validateFarmerCode,
 
-          textCapitalization:
-              TextCapitalization.characters,
+          textCapitalization: TextCapitalization.characters,
         ),
 
         const SizedBox(height: 14),
@@ -493,8 +443,7 @@ class _AddFarmerScreenState
 
           maxLines: 2,
 
-          textCapitalization:
-              TextCapitalization.sentences,
+          textCapitalization: TextCapitalization.sentences,
         ),
 
         const SizedBox(height: 14),
@@ -506,10 +455,7 @@ class _AddFarmerScreenState
           controller: _farmSize,
           validator: _validateFarmSize,
 
-          keyboardType:
-              const TextInputType.numberWithOptions(
-            decimal: true,
-          ),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
 
           suffixIcon: const Padding(
             padding: EdgeInsets.only(right: 12),
@@ -520,10 +466,7 @@ class _AddFarmerScreenState
               child: Text(
                 'ha',
 
-                style: TextStyle(
-                  color: _secondary,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: _secondary, fontSize: 12),
               ),
             ),
           ),
@@ -532,10 +475,7 @@ class _AddFarmerScreenState
     );
   }
 
-  Widget _section({
-    required String title,
-    required List<Widget> children,
-  }) {
+  Widget _section({required String title, required List<Widget> children}) {
     return Container(
       width: double.infinity,
 
@@ -550,8 +490,7 @@ class _AddFarmerScreenState
       ),
 
       child: Column(
-        crossAxisAlignment:
-            CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
 
         children: [
           Text(
@@ -578,11 +517,9 @@ class _AddFarmerScreenState
     required TextEditingController controller,
     required String? Function(String?) validator,
 
-    TextInputType keyboardType =
-        TextInputType.text,
+    TextInputType keyboardType = TextInputType.text,
 
-    TextCapitalization textCapitalization =
-        TextCapitalization.none,
+    TextCapitalization textCapitalization = TextCapitalization.none,
 
     bool obscureText = false,
 
@@ -593,8 +530,7 @@ class _AddFarmerScreenState
     ValueChanged<String>? onChanged,
   }) {
     return Column(
-      crossAxisAlignment:
-          CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
 
       children: [
         Text(
@@ -617,8 +553,7 @@ class _AddFarmerScreenState
 
           keyboardType: keyboardType,
 
-          textCapitalization:
-              textCapitalization,
+          textCapitalization: textCapitalization,
 
           obscureText: obscureText,
 
@@ -630,18 +565,12 @@ class _AddFarmerScreenState
 
           onChanged: onChanged,
 
-          style: const TextStyle(
-            color: _text,
-            fontSize: 14,
-          ),
+          style: const TextStyle(color: _text, fontSize: 14),
 
           decoration: InputDecoration(
             hintText: hint,
 
-            hintStyle: const TextStyle(
-              color: Color(0xFF94A3B8),
-              fontSize: 13,
-            ),
+            hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
 
             suffixIcon: suffixIcon,
 
@@ -649,25 +578,20 @@ class _AddFarmerScreenState
 
             fillColor: Colors.white,
 
-            contentPadding:
-                const EdgeInsets.symmetric(
+            contentPadding: const EdgeInsets.symmetric(
               horizontal: 13,
               vertical: 13,
             ),
 
             border: _inputBorder(_border),
 
-            enabledBorder:
-                _inputBorder(_border),
+            enabledBorder: _inputBorder(_border),
 
-            focusedBorder:
-                _inputBorder(_navy),
+            focusedBorder: _inputBorder(_navy),
 
-            errorBorder:
-                _inputBorder(_red),
+            errorBorder: _inputBorder(_red),
 
-            focusedErrorBorder:
-                _inputBorder(_red),
+            focusedErrorBorder: _inputBorder(_red),
 
             errorMaxLines: 3,
           ),
@@ -685,15 +609,12 @@ class _AddFarmerScreenState
   }
 
   Widget _buildPasswordRequirement() {
-    final valid =
-        _validatePassword(_password.text) == null;
+    final valid = _validatePassword(_password.text) == null;
 
     return Row(
       children: [
         Icon(
-          valid
-              ? Icons.check_circle_rounded
-              : Icons.info_outline_rounded,
+          valid ? Icons.check_circle_rounded : Icons.info_outline_rounded,
 
           color: valid ? _green : _secondary,
 
@@ -706,11 +627,7 @@ class _AddFarmerScreenState
           child: Text(
             'Use 8–100 characters and a unique password.',
 
-            style: TextStyle(
-              color: valid ? _green : _secondary,
-
-              fontSize: 11,
-            ),
+            style: TextStyle(color: valid ? _green : _secondary, fontSize: 11),
           ),
         ),
       ],
@@ -728,15 +645,10 @@ class _AddFarmerScreenState
       ),
 
       child: const Row(
-        crossAxisAlignment:
-            CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
 
         children: [
-          Icon(
-            Icons.people_outline_rounded,
-            color: _navy,
-            size: 21,
-          ),
+          Icon(Icons.people_outline_rounded, color: _navy, size: 21),
 
           SizedBox(width: 10),
 
@@ -746,11 +658,7 @@ class _AddFarmerScreenState
               'to your collector account. They can log in '
               'using their mobile number and initial password.',
 
-              style: TextStyle(
-                color: _navy,
-                fontSize: 12,
-                height: 1.4,
-              ),
+              style: TextStyle(color: _navy, fontSize: 12, height: 1.4),
             ),
           ),
         ],
@@ -769,15 +677,10 @@ class _AddFarmerScreenState
       ),
 
       child: Row(
-        crossAxisAlignment:
-            CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
 
         children: [
-          const Icon(
-            Icons.error_outline,
-            color: _red,
-            size: 20,
-          ),
+          const Icon(Icons.error_outline, color: _red, size: 20),
 
           const SizedBox(width: 8),
 
@@ -785,10 +688,7 @@ class _AddFarmerScreenState
             child: Text(
               _error!,
 
-              style: const TextStyle(
-                color: _red,
-                fontSize: 13,
-              ),
+              style: const TextStyle(color: _red, fontSize: 13),
             ),
           ),
         ],
@@ -802,9 +702,7 @@ class _AddFarmerScreenState
       height: 48,
 
       child: ElevatedButton.icon(
-        onPressed: _saving
-            ? null
-            : _saveFarmer,
+        onPressed: _saving ? null : _saveFarmer,
 
         icon: _saving
             ? const SizedBox(
@@ -816,20 +714,12 @@ class _AddFarmerScreenState
                   color: Colors.white,
                 ),
               )
-            : const Icon(
-                Icons.person_add_alt_1_rounded,
-                size: 20,
-              ),
+            : const Icon(Icons.person_add_alt_1_rounded, size: 20),
 
         label: Text(
-          _saving
-              ? 'Creating account...'
-              : 'Create farmer account',
+          _saving ? 'Creating account...' : 'Create farmer account',
 
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
 
         style: ElevatedButton.styleFrom(
@@ -837,17 +727,14 @@ class _AddFarmerScreenState
 
           foregroundColor: Colors.white,
 
-          disabledBackgroundColor:
-              const Color(0xFF8192A9),
+          disabledBackgroundColor: const Color(0xFF8192A9),
 
-          disabledForegroundColor:
-              Colors.white,
+          disabledForegroundColor: Colors.white,
 
           elevation: 0,
 
           shape: RoundedRectangleBorder(
-            borderRadius:
-                BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(10),
           ),
         ),
       ),

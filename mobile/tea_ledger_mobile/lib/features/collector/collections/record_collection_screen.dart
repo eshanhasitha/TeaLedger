@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import '../../../shared/widgets/tea_ledger_confirm_dialog.dart';
 
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/sync/sync_queue.dart';
@@ -267,13 +268,10 @@ class _RecordCollectionScreenState
           _error = null;
         });
         ref.invalidate(collectorTodayProvider);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Measurements saved on this device. Sync will retry when online.',
-            ),
-            backgroundColor: Color(0xFF9A6700),
-          ),
+        showTeaLedgerMessage(
+          context,
+          'Measurements saved on this device. Sync will retry when online.',
+          type: TeaLedgerMessageType.info,
         );
         Navigator.of(context).pop(true);
         return;
@@ -283,11 +281,10 @@ class _RecordCollectionScreenState
 
       ref.invalidate(collectorTodayProvider);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Collection saved and passbook updated.'),
-          backgroundColor: Color(0xFF19764C),
-        ),
+      showTeaLedgerMessage(
+        context,
+        'Collection saved and passbook updated.',
+        type: TeaLedgerMessageType.success,
       );
 
       Navigator.of(context).pop(true);

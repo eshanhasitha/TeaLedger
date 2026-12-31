@@ -59,9 +59,11 @@ class _FarmerProfileScreenState extends ConsumerState<FarmerProfileScreen> {
     } catch (_) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
+      showTeaLedgerMessage(
         context,
-      ).showSnackBar(SnackBar(content: Text(tr('Unable to save language.'))));
+        tr('Unable to save language.'),
+        type: TeaLedgerMessageType.error,
+      );
     } finally {
       if (mounted) {
         setState(() => _savingLanguage = false);
@@ -93,9 +95,11 @@ class _FarmerProfileScreenState extends ConsumerState<FarmerProfileScreen> {
     } catch (_) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
+      showTeaLedgerMessage(
         context,
-      ).showSnackBar(SnackBar(content: Text(tr('Unable to log out.'))));
+        tr('Unable to log out.'),
+        type: TeaLedgerMessageType.error,
+      );
     } finally {
       if (mounted) {
         setState(() => _loggingOut = false);

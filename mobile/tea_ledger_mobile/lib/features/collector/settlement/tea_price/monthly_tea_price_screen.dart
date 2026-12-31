@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../../shared/widgets/tea_ledger_confirm_dialog.dart';
 
 import '../../dashboard/widgets/dashboard_tea_price_card.dart';
 
@@ -232,41 +233,18 @@ class _MonthlyTeaPriceScreenState extends ConsumerState<MonthlyTeaPriceScreen> {
     bool? confirmed;
 
     try {
-      confirmed = await showDialog<bool>(
+      confirmed = await showTeaLedgerConfirmDialog(
         context: context,
-
-        builder: (dialogContext) {
-          return AlertDialog(
-            title: Text(
-              existing == null
-                  ? 'Confirm monthly price'
-                  : 'Confirm price update',
-            ),
-
-            content: Text(
-              'Set the tea price for $month '
-              'to Rs. ${_moneyFormat.format(amount)} '
-              'per kg?\n\n'
-              'This may recalculate eligible '
-              'collection earnings and financial '
-              'ledger records.',
-            ),
-
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-
-                child: const Text('Cancel'),
-              ),
-
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-
-                child: const Text('Confirm'),
-              ),
-            ],
-          );
-        },
+        title: existing == null
+            ? 'Confirm monthly price'
+            : 'Confirm price update',
+        message:
+            'Set the tea price for $month '
+            'to Rs. ${_moneyFormat.format(amount)} '
+            'per kg?\n\n'
+            'This may recalculate eligible '
+            'collection earnings and financial '
+            'ledger records.',
       );
     } finally {
       _confirming = false;
@@ -287,17 +265,12 @@ class _MonthlyTeaPriceScreenState extends ConsumerState<MonthlyTeaPriceScreen> {
         _populatePrice();
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            controller.requiresRefresh
-                ? 'Price saved. Refresh records '
-                      'to retrieve the latest values.'
-                : 'Monthly tea price saved successfully.',
-          ),
-
-          backgroundColor: const Color(0xFF19764C),
-        ),
+      showTeaLedgerMessage(
+        context,
+        controller.requiresRefresh
+            ? 'Price saved. Refresh records to retrieve the latest values.'
+            : 'Monthly tea price saved successfully.',
+        type: TeaLedgerMessageType.success,
       );
     }
   }

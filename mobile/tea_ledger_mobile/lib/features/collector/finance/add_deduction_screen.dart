@@ -7,6 +7,7 @@ import '../farmers/farmer_model.dart';
 import 'collector_deduction_model.dart';
 import 'collector_deduction_repository.dart';
 import 'finance_widgets.dart';
+import '../../../../shared/widgets/tea_ledger_confirm_dialog.dart';
 
 class AddDeductionScreen extends ConsumerStatefulWidget {
   const AddDeductionScreen({
@@ -19,27 +20,21 @@ class AddDeductionScreen extends ConsumerStatefulWidget {
   final List<Farmer> farmers;
 
   @override
-  ConsumerState<AddDeductionScreen> createState() =>
-      _AddDeductionScreenState();
+  ConsumerState<AddDeductionScreen> createState() => _AddDeductionScreenState();
 }
 
-class _AddDeductionScreenState
-    extends ConsumerState<AddDeductionScreen> {
+class _AddDeductionScreenState extends ConsumerState<AddDeductionScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final _quantityController =
-      TextEditingController(text: '1');
+  final _quantityController = TextEditingController(text: '1');
 
-  final _amountController =
-      TextEditingController();
+  final _amountController = TextEditingController();
 
-  final _descriptionController =
-      TextEditingController();
+  final _descriptionController = TextEditingController();
 
   late Farmer _selectedFarmer;
 
-  CollectorDeductionCategory _category =
-      CollectorDeductionCategory.fertilizer;
+  CollectorDeductionCategory _category = CollectorDeductionCategory.fertilizer;
 
   // The backend filters deduction dates using UTC.
   DateTime _issuedAt = DateTime.now().toUtc();
@@ -58,8 +53,7 @@ class _AddDeductionScreenState
 
   int _historyRequestId = 0;
 
-  bool get _disabled =>
-      _saving || _confirming || _requiresReview;
+  bool get _disabled => _saving || _confirming || _requiresReview;
 
   @override
   void initState() {
@@ -98,17 +92,14 @@ class _AddDeductionScreenState
     });
 
     try {
-      final repository = ref.read(
-        collectorDeductionRepositoryProvider,
-      );
+      final repository = ref.read(collectorDeductionRepositoryProvider);
 
       final result = await repository.getDeductions(
         farmerId: farmerId,
         month: month,
       );
 
-      if (!mounted ||
-          requestId != _historyRequestId) {
+      if (!mounted || requestId != _historyRequestId) {
         return;
       }
 
@@ -116,8 +107,7 @@ class _AddDeductionScreenState
         _deductions = result;
       });
     } catch (error) {
-      if (!mounted ||
-          requestId != _historyRequestId) {
+      if (!mounted || requestId != _historyRequestId) {
         return;
       }
 
@@ -127,8 +117,7 @@ class _AddDeductionScreenState
             .getErrorMessage(error);
       });
     } finally {
-      if (mounted &&
-          requestId == _historyRequestId) {
+      if (mounted && requestId == _historyRequestId) {
         setState(() {
           _loading = false;
         });
@@ -157,29 +146,17 @@ class _AddDeductionScreenState
     final result = await showDatePicker(
       context: context,
 
-      initialDate: DateTime(
-        _issuedAt.year,
-        _issuedAt.month,
-        _issuedAt.day,
-      ),
+      initialDate: DateTime(_issuedAt.year, _issuedAt.month, _issuedAt.day),
 
       firstDate: DateTime(2000),
 
-      lastDate: DateTime(
-        now.year,
-        now.month,
-        now.day,
-      ),
+      lastDate: DateTime(now.year, now.month, now.day),
     );
 
     if (!mounted || result == null) return;
 
     setState(() {
-      _issuedAt = DateTime.utc(
-        result.year,
-        result.month,
-        result.day,
-      );
+      _issuedAt = DateTime.utc(result.year, result.month, result.day);
     });
 
     await _loadDeductions();
@@ -188,9 +165,7 @@ class _AddDeductionScreenState
   String? _validateQuantity(String? value) {
     final text = value?.trim() ?? '';
 
-    if (!RegExp(
-      r'^\d+(\.\d{1,3})?$',
-    ).hasMatch(text)) {
+    if (!RegExp(r'^\d+(\.\d{1,3})?$').hasMatch(text)) {
       return 'Enter a valid quantity.';
     }
 
@@ -207,13 +182,9 @@ class _AddDeductionScreenState
   }
 
   String? _validateAmount(String? value) {
-    final normalized =
-        value?.replaceAll(',', '').trim();
+    final normalized = value?.replaceAll(',', '').trim();
 
-    return validateFinanceAmount(
-      normalized,
-      maximum: 1000000000,
-    );
+    return validateFinanceAmount(normalized, maximum: 1000000000);
   }
 
   Future<void> _saveDeduction() async {
@@ -227,14 +198,10 @@ class _AddDeductionScreenState
       return;
     }
 
-    final quantity = double.parse(
-      _quantityController.text.trim(),
-    );
+    final quantity = double.parse(_quantityController.text.trim());
 
     final amount = double.parse(
-      _amountController.text
-          .replaceAll(',', '')
-          .trim(),
+      _amountController.text.replaceAll(',', '').trim(),
     );
 
     // Calculate using integer cents and thousandths.
@@ -244,8 +211,7 @@ class _AddDeductionScreenState
     final amountCents = (amount * 100).round();
 
     final unitPriceCents =
-        (amountCents * 1000 + quantityMilli ~/ 2) ~/
-            quantityMilli;
+        (amountCents * 1000 + quantityMilli ~/ 2) ~/ quantityMilli;
 
     final calculatedAmountCents =
         (quantityMilli * unitPriceCents + 500) ~/ 1000;
@@ -271,10 +237,9 @@ class _AddDeductionScreenState
     final category = _category;
     final issuedAt = _issuedAt;
 
-    final description =
-        category == CollectorDeductionCategory.other
-            ? _descriptionController.text.trim()
-            : category.label;
+    final description = category == CollectorDeductionCategory.other
+        ? _descriptionController.text.trim()
+        : category.label;
 
     setState(() {
       _confirming = true;
@@ -284,40 +249,17 @@ class _AddDeductionScreenState
     bool? confirmed;
 
     try {
-      confirmed = await showDialog<bool>(
+      confirmed = await showTeaLedgerConfirmDialog(
         context: context,
-
-        builder: (dialogContext) {
-          return AlertDialog(
-            title: const Text('Confirm deduction'),
-
-            content: Text(
-              'Record ${financeMoney(amount)} '
-              'as a ${category.label} deduction '
-              'for $farmerName?\n\n'
-              'Quantity: $quantity ${category.unit}\n'
-              'Unit price: ${financeMoney(unitPrice)}\n\n'
-              'This creates a financial debit '
-              'for the selected farmer.',
-            ),
-
-            actions: [
-              TextButton(
-                onPressed: () =>
-                    Navigator.pop(dialogContext, false),
-
-                child: const Text('Cancel'),
-              ),
-
-              FilledButton(
-                onPressed: () =>
-                    Navigator.pop(dialogContext, true),
-
-                child: const Text('Confirm'),
-              ),
-            ],
-          );
-        },
+        title: 'Confirm deduction',
+        message:
+            'Record ${financeMoney(amount)} '
+            'as a ${category.label} deduction '
+            'for $farmerName?\n\n'
+            'Quantity: $quantity ${category.unit}\n'
+            'Unit price: ${financeMoney(unitPrice)}\n\n'
+            'This creates a financial debit '
+            'for the selected farmer.',
       );
     } finally {
       if (mounted) {
@@ -334,9 +276,7 @@ class _AddDeductionScreenState
       _saveError = null;
     });
 
-    final repository = ref.read(
-      collectorDeductionRepositoryProvider,
-    );
+    final repository = ref.read(collectorDeductionRepositoryProvider);
 
     try {
       await repository.createDeduction(
@@ -366,14 +306,10 @@ class _AddDeductionScreenState
         _descriptionController.clear();
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Deduction saved successfully.',
-          ),
-
-          backgroundColor: financeGreen,
-        ),
+      showTeaLedgerMessage(
+        context,
+        'Deduction saved successfully.',
+        type: TeaLedgerMessageType.success,
       );
 
       await _loadDeductions();
@@ -407,10 +343,7 @@ class _AddDeductionScreenState
           title: const Text(
             'Add Deduction',
 
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
 
           backgroundColor: Colors.white,
@@ -432,13 +365,9 @@ class _AddDeductionScreenState
               key: _formKey,
 
               child: ListView(
-                physics:
-                    const AlwaysScrollableScrollPhysics(),
+                physics: const AlwaysScrollableScrollPhysics(),
 
-                padding:
-                    const EdgeInsets.fromLTRB(
-                  16, 14, 16, 24,
-                ),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
 
                 children: [
                   _buildFarmerSelector(),
@@ -449,13 +378,11 @@ class _AddDeductionScreenState
 
                   const SizedBox(height: 12),
 
-                  if (_category ==
-                      CollectorDeductionCategory.other) ...[
+                  if (_category == CollectorDeductionCategory.other) ...[
                     FinanceFormField(
                       label: 'Description',
 
-                      controller:
-                          _descriptionController,
+                      controller: _descriptionController,
 
                       hint: 'Enter deduction description',
 
@@ -464,8 +391,7 @@ class _AddDeductionScreenState
                       enabled: !_disabled,
 
                       validator: (value) {
-                        final text =
-                            value?.trim() ?? '';
+                        final text = value?.trim() ?? '';
 
                         if (text.length < 2) {
                           return 'Enter a description.';
@@ -479,25 +405,20 @@ class _AddDeductionScreenState
                   ],
 
                   Row(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
 
                     children: [
                       Expanded(
                         child: FinanceFormField(
                           label: 'Quantity',
 
-                          controller:
-                              _quantityController,
+                          controller: _quantityController,
 
                           hint: '1',
 
-                          suffix:
-                              _category.unit.toUpperCase(),
+                          suffix: _category.unit.toUpperCase(),
 
-                          keyboardType:
-                              const TextInputType
-                                  .numberWithOptions(
+                          keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
 
@@ -513,16 +434,13 @@ class _AddDeductionScreenState
                         child: FinanceFormField(
                           label: 'Amount',
 
-                          controller:
-                              _amountController,
+                          controller: _amountController,
 
                           hint: '0.00',
 
                           suffix: 'RS.',
 
-                          keyboardType:
-                              const TextInputType
-                                  .numberWithOptions(
+                          keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
 
@@ -563,18 +481,13 @@ class _AddDeductionScreenState
                   ],
 
                   if (_saveError != null) ...[
-                    FinanceInformation(
-                      message: _saveError!,
-                      error: true,
-                    ),
+                    FinanceInformation(message: _saveError!, error: true),
 
                     const SizedBox(height: 12),
                   ],
 
                   FinancePrimaryButton(
-                    label: _saving
-                        ? 'Saving deduction...'
-                        : 'Save deduction',
+                    label: _saving ? 'Saving deduction...' : 'Save deduction',
 
                     icon: Icons.check_rounded,
 
@@ -582,11 +495,11 @@ class _AddDeductionScreenState
 
                     onPressed:
                         _disabled ||
-                        _loading ||
-                        _historyError != null ||
-                        !_selectedFarmer.isActive
-                            ? null
-                            : _saveDeduction,
+                            _loading ||
+                            _historyError != null ||
+                            !_selectedFarmer.isActive
+                        ? null
+                        : _saveDeduction,
                   ),
 
                   const SizedBox(height: 12),
@@ -596,15 +509,13 @@ class _AddDeductionScreenState
                   const SizedBox(height: 12),
 
                   TextButton(
-                    onPressed:
-                        _saving || _confirming
-                            ? null
-                            : () {
-                                Navigator.of(context).pop(
-                                  _hasChanges ||
-                                      _requiresReview,
-                                );
-                              },
+                    onPressed: _saving || _confirming
+                        ? null
+                        : () {
+                            Navigator.of(
+                              context,
+                            ).pop(_hasChanges || _requiresReview);
+                          },
 
                     child: const Text(
                       'Back to Finance',
@@ -648,16 +559,12 @@ class _AddDeductionScreenState
                   CircleAvatar(
                     radius: 20,
 
-                    backgroundColor:
-                        const Color(0xFFD8E4FC),
+                    backgroundColor: const Color(0xFFD8E4FC),
 
                     child: Text(
                       financeInitials(farmer.fullName),
 
-                      style: const TextStyle(
-                        color: financeNavy,
-                        fontSize: 14,
-                      ),
+                      style: const TextStyle(color: financeNavy, fontSize: 14),
                     ),
                   ),
 
@@ -665,18 +572,15 @@ class _AddDeductionScreenState
 
                   Expanded(
                     child: Column(
-                      mainAxisAlignment:
-                          MainAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.center,
 
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
 
                       children: [
                         Text(
                           farmer.fullName,
 
-                          overflow:
-                              TextOverflow.ellipsis,
+                          overflow: TextOverflow.ellipsis,
 
                           style: const TextStyle(
                             fontSize: 15,
@@ -700,8 +604,7 @@ class _AddDeductionScreenState
             );
           }).toList(),
 
-          onChanged:
-              _disabled ? null : _selectFarmer,
+          onChanged: _disabled ? null : _selectFarmer,
         ),
       ),
     );
@@ -709,17 +612,13 @@ class _AddDeductionScreenState
 
   Widget _buildCategorySelector() {
     return Column(
-      crossAxisAlignment:
-          CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
 
       children: [
         const Text(
           'Type',
 
-          style: TextStyle(
-            fontSize: 12,
-            color: financeSecondary,
-          ),
+          style: TextStyle(fontSize: 12, color: financeSecondary),
         ),
 
         const SizedBox(height: 6),
@@ -728,56 +627,48 @@ class _AddDeductionScreenState
           scrollDirection: Axis.horizontal,
 
           child: Row(
-            children:
-                CollectorDeductionCategory.values.map(
-              (category) {
-                final selected = category == _category;
+            children: CollectorDeductionCategory.values.map((category) {
+              final selected = category == _category;
 
-                return Padding(
-                  padding:
-                      const EdgeInsets.only(right: 6),
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
 
-                  child: ChoiceChip(
-                    label: Text(category.label),
+                child: ChoiceChip(
+                  label: Text(category.label),
 
-                    selected: selected,
+                  selected: selected,
 
-                    showCheckmark: false,
+                  showCheckmark: false,
 
-                    selectedColor: financeNavy,
+                  selectedColor: financeNavy,
 
-                    backgroundColor:
-                        const Color(0xFFEDF0F3),
+                  backgroundColor: const Color(0xFFEDF0F3),
 
-                    side: BorderSide.none,
+                  side: BorderSide.none,
 
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(20),
-                    ),
-
-                    labelStyle: TextStyle(
-                      fontSize: 12,
-
-                      color: selected
-                          ? Colors.white
-                          : financeSecondary,
-                    ),
-
-                    onSelected: _disabled
-                        ? null
-                        : (value) {
-                            if (!value) return;
-
-                            setState(() {
-                              _category = category;
-                              _saveError = null;
-                            });
-                          },
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                );
-              },
-            ).toList(),
+
+                  labelStyle: TextStyle(
+                    fontSize: 12,
+
+                    color: selected ? Colors.white : financeSecondary,
+                  ),
+
+                  onSelected: _disabled
+                      ? null
+                      : (value) {
+                          if (!value) return;
+
+                          setState(() {
+                            _category = category;
+                            _saveError = null;
+                          });
+                        },
+                ),
+              );
+            }).toList(),
           ),
         ),
       ],
@@ -786,17 +677,13 @@ class _AddDeductionScreenState
 
   Widget _buildDateField() {
     return Column(
-      crossAxisAlignment:
-          CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
 
       children: [
         const Text(
           'Date issued',
 
-          style: TextStyle(
-            fontSize: 12,
-            color: financeSecondary,
-          ),
+          style: TextStyle(fontSize: 12, color: financeSecondary),
         ),
 
         const SizedBox(height: 6),
@@ -809,31 +696,23 @@ class _AddDeductionScreenState
           child: Container(
             height: 48,
 
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
 
             decoration: BoxDecoration(
               color: Colors.white,
 
-              borderRadius:
-                  BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(10),
 
-              border: Border.all(
-                color: financeBorder,
-              ),
+              border: Border.all(color: financeBorder),
             ),
 
             child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    DateFormat('dd/MM/yyyy')
-                        .format(_issuedAt),
+                    DateFormat('dd/MM/yyyy').format(_issuedAt),
 
-                    style: const TextStyle(
-                      fontSize: 14,
-                    ),
+                    style: const TextStyle(fontSize: 14),
                   ),
                 ),
 
@@ -855,29 +734,19 @@ class _AddDeductionScreenState
   }
 
   Widget _buildRecentDeductions() {
-    final month = DateFormat(
-      'MMMM yyyy',
-      'en',
-    ).format(_issuedAt);
+    final month = DateFormat('MMMM yyyy', 'en').format(_issuedAt);
 
-    final total = _deductions.fold<double>(
-      0,
-      (sum, item) => sum + item.amount,
-    );
+    final total = _deductions.fold<double>(0, (sum, item) => sum + item.amount);
 
     return FinanceCard(
       child: Column(
-        crossAxisAlignment:
-            CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
 
         children: [
           Text(
             'Recent deductions · $month',
 
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
 
           const SizedBox(height: 8),
@@ -887,46 +756,31 @@ class _AddDeductionScreenState
               padding: EdgeInsets.all(16),
 
               child: Center(
-                child: CircularProgressIndicator(
-                  color: financeNavy,
-                ),
+                child: CircularProgressIndicator(color: financeNavy),
               ),
             )
           else if (_historyError != null) ...[
             Text(
               _historyError!,
 
-              style: const TextStyle(
-                color: financeRed,
-                fontSize: 13,
-              ),
+              style: const TextStyle(color: financeRed, fontSize: 13),
             ),
 
-            TextButton(
-              onPressed: _loadDeductions,
-
-              child: const Text('Retry'),
-            ),
+            TextButton(onPressed: _loadDeductions, child: const Text('Retry')),
           ] else if (_deductions.isEmpty)
             const Text(
               'No deductions recorded for this month.',
 
-              style: TextStyle(
-                color: financeSecondary,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: financeSecondary, fontSize: 13),
             )
           else ...[
             ..._deductions.map(
               (deduction) => FinanceValueRow(
                 label:
                     '${deduction.categoryLabel} · '
-                    '${DateFormat('dd/MM').format(
-                      deduction.occurredAt.toUtc(),
-                    )}',
+                    '${DateFormat('dd/MM').format(deduction.occurredAt.toUtc())}',
 
-                value:
-                    financeMoney(deduction.amount),
+                value: financeMoney(deduction.amount),
               ),
             ),
 
