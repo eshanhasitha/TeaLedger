@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_endpoints.dart';
@@ -64,8 +65,12 @@ class CollectorDeductionRepository {
     required DateTime occurredAt,
     String? notes,
   }) async {
+    final idempotencyKey = const Uuid().v4();
     final response = await _apiClient.dio.post(
       ApiEndpoints.createFarmerDeduction(farmerId),
+      options: Options(
+        headers: {'Idempotency-Key': idempotencyKey},
+      ),
       data: {
         'category': category.value,
         'description': description.trim(),

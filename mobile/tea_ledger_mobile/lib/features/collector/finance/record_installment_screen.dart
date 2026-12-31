@@ -5,6 +5,7 @@ import 'collector_loan_model.dart';
 import 'collector_loan_controller.dart';
 
 import 'finance_widgets.dart';
+import '../../../../shared/widgets/tea_ledger_confirm_dialog.dart';
 
 class RecordInstallmentScreen extends ConsumerStatefulWidget {
   const RecordInstallmentScreen({super.key, required this.loan});
@@ -100,34 +101,12 @@ class _RecordInstallmentScreenState
 
     final amount = double.parse(_amountController.text.trim());
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showTeaLedgerConfirmDialog(
       context: context,
-
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Confirm installment'),
-
-          content: Text(
-            'Record a cash repayment of '
-            '${financeMoney(amount)} for '
-            '${widget.loan.farmerName}?',
-          ),
-
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-
-              child: const Text('Cancel'),
-            ),
-
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-
-              child: const Text('Confirm'),
-            ),
-          ],
-        );
-      },
+      title: 'Confirm installment',
+      message:
+          'Record a cash repayment of ${financeMoney(amount)} for '
+          '${widget.loan.farmerName}?',
     );
 
     if (!mounted || confirmed != true || _saving) {
@@ -176,12 +155,10 @@ class _RecordInstallmentScreenState
         _saving = false;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Installment recorded successfully.'),
-
-          backgroundColor: financeGreen,
-        ),
+      showTeaLedgerMessage(
+        context,
+        'Installment recorded successfully.',
+        type: TeaLedgerMessageType.success,
       );
 
       Navigator.of(context).pop(true);

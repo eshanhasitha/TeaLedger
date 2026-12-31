@@ -1,15 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../shared/widgets/tea_ledger_confirm_dialog.dart';
 
 import 'collector_settlement_model.dart';
 import 'collector_settlement_repository.dart';
 import 'collector_settlement_detail_screen.dart';
 
-typedef MonthlyPriceLoader = Future<double?> Function(
-  int year,
-  int month,
-);
+typedef MonthlyPriceLoader = Future<double?> Function(int year, int month);
 
 class CollectorSettlementScreen extends StatefulWidget {
   const CollectorSettlementScreen({
@@ -22,16 +20,14 @@ class CollectorSettlementScreen extends StatefulWidget {
   final CollectorSettlementRepository repository;
   final MonthlyPriceLoader loadMonthlyPrice;
 
-  final Future<void> Function(BuildContext context)
-      openMonthlyPriceScreen;
+  final Future<void> Function(BuildContext context) openMonthlyPriceScreen;
 
   @override
   State<CollectorSettlementScreen> createState() =>
       _CollectorSettlementScreenState();
 }
 
-class _CollectorSettlementScreenState
-    extends State<CollectorSettlementScreen> {
+class _CollectorSettlementScreenState extends State<CollectorSettlementScreen> {
   static const navy = Color(0xFF193358);
   static const background = Color(0xFFF5F7FA);
   static const border = Color(0xFFE1E5EB);
@@ -60,17 +56,12 @@ class _CollectorSettlementScreenState
 
     final now = DateTime.now().toUtc();
 
-    _selectedMonth = DateTime.utc(
-      now.year,
-      now.month - 1,
-      1,
-    );
+    _selectedMonth = DateTime.utc(now.year, now.month - 1, 1);
 
     _load();
   }
 
-  String _rs(double value) =>
-      'Rs. ${_money.format(value)}';
+  String _rs(double value) => 'Rs. ${_money.format(value)}';
 
   Future<void> _load() async {
     final version = ++_loadVersion;
@@ -85,8 +76,7 @@ class _CollectorSettlementScreenState
     });
 
     try {
-      final settlements =
-          await widget.repository.getSettlements(
+      final settlements = await widget.repository.getSettlements(
         year: month.year,
         month: month.month,
       );
@@ -107,10 +97,7 @@ class _CollectorSettlementScreenState
     }
 
     try {
-      final price = await widget.loadMonthlyPrice(
-        month.year,
-        month.month,
-      );
+      final price = await widget.loadMonthlyPrice(month.year, month.month);
 
       if (!mounted || version != _loadVersion) return;
 
@@ -147,9 +134,7 @@ class _CollectorSettlementScreenState
 
     final selected = await showDialog<DateTime>(
       context: context,
-      builder: (context) => _MonthPickerDialog(
-        initialMonth: _selectedMonth,
-      ),
+      builder: (context) => _MonthPickerDialog(initialMonth: _selectedMonth),
     );
 
     if (!mounted || selected == null) return;
@@ -164,11 +149,7 @@ class _CollectorSettlementScreenState
   bool get _isCompletedMonth {
     final now = DateTime.now().toUtc();
 
-    final end = DateTime.utc(
-      _selectedMonth.year,
-      _selectedMonth.month + 1,
-      1,
-    );
+    final end = DateTime.utc(_selectedMonth.year, _selectedMonth.month + 1, 1);
 
     return !end.isAfter(now);
   }
@@ -178,26 +159,14 @@ class _CollectorSettlementScreenState
 
     final month = _selectedMonth;
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showTeaLedgerConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Generate settlements?'),
-        content: Text(
+      title: 'Generate settlements?',
+      message:
           'Generate missing draft settlements for '
           '${DateFormat('MMMM yyyy').format(month)}?\n\n'
           'Existing settlements will not be replaced.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Generate'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Generate',
     );
 
     if (!mounted || confirmed != true || _generating) {
@@ -207,8 +176,7 @@ class _CollectorSettlementScreenState
     setState(() => _generating = true);
 
     try {
-      final result =
-          await widget.repository.generateSettlements(
+      final result = await widget.repository.generateSettlements(
         year: month.year,
         month: month.month,
       );
@@ -219,33 +187,26 @@ class _CollectorSettlementScreenState
 
       if (!mounted) return;
 
-      await showDialog<void>(
+      await showTeaLedgerCustomConfirmDialog(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Generation completed'),
-          content: SingleChildScrollView(
-            child: Text(
-              'Generated: ${result.generatedCount}\n'
-              'Skipped: ${result.skippedCount}\n'
-              'Failed: ${result.failedCount}'
-              '${result.errors.isEmpty ? '' : '\n\n${result.errors.join('\n\n')}'}',
-            ),
+        title: 'Generation completed',
+        confirmLabel: 'Done',
+        content: SingleChildScrollView(
+          child: Text(
+            'Generated: ${result.generatedCount}\n'
+            'Skipped: ${result.skippedCount}\n'
+            'Failed: ${result.failedCount}'
+            '${result.errors.isEmpty ? '' : '\n\n${result.errors.join('\n\n')}'}',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Done'),
-            ),
-          ],
         ),
       );
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_message(error)),
-        ),
+      showTeaLedgerMessage(
+        context,
+        _message(error),
+        type: TeaLedgerMessageType.error,
       );
 
       // Some farmers may have been processed before
@@ -266,9 +227,7 @@ class _CollectorSettlementScreenState
     }
   }
 
-  Future<void> _openDetails(
-    CollectorSettlement settlement,
-  ) async {
+  Future<void> _openDetails(CollectorSettlement settlement) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => CollectorSettlementDetailScreen(
@@ -284,10 +243,10 @@ class _CollectorSettlementScreenState
   }
 
   BoxDecoration get _cardDecoration => BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: border),
-      );
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(12),
+    border: Border.all(color: border),
+  );
 
   Widget _monthSelector() {
     return Material(
@@ -296,17 +255,13 @@ class _CollectorSettlementScreenState
         onTap: _generating ? null : _selectMonth,
         borderRadius: BorderRadius.circular(12),
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 13,
-            vertical: 13,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
           decoration: _cardDecoration,
           child: Row(
             children: [
               Expanded(
                 child: Text(
-                  DateFormat('MMMM yyyy')
-                      .format(_selectedMonth),
+                  DateFormat('MMMM yyyy').format(_selectedMonth),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -318,17 +273,10 @@ class _CollectorSettlementScreenState
                     (_teaPrice == null
                         ? 'Price not available'
                         : '${_rs(_teaPrice!)} / kg'),
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: muted,
-                ),
+                style: const TextStyle(fontSize: 12, color: muted),
               ),
               const SizedBox(width: 8),
-              const Icon(
-                Icons.keyboard_arrow_down,
-                color: muted,
-                size: 20,
-              ),
+              const Icon(Icons.keyboard_arrow_down, color: muted, size: 20),
             ],
           ),
         ),
@@ -352,10 +300,7 @@ class _CollectorSettlementScreenState
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 9,
-        vertical: 3,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(20),
@@ -364,8 +309,8 @@ class _CollectorSettlementScreenState
         settlement.isPaid
             ? 'Paid'
             : settlement.isDraft
-                ? 'Draft'
-                : settlement.status,
+            ? 'Draft'
+            : settlement.status,
         style: TextStyle(
           color: color,
           fontSize: 11,
@@ -408,10 +353,7 @@ class _CollectorSettlementScreenState
                   Expanded(
                     child: Text(
                       'Gross ${_rs(settlement.grossTeaIncome)}',
-                      style: const TextStyle(
-                        color: muted,
-                        fontSize: 12,
-                      ),
+                      style: const TextStyle(color: muted, fontSize: 12),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -419,10 +361,7 @@ class _CollectorSettlementScreenState
                     child: Text(
                       'Deductions − ${_rs(settlement.totalDeductions)}',
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
-                        color: red,
-                        fontSize: 12,
-                      ),
+                      style: const TextStyle(color: red, fontSize: 12),
                     ),
                   ),
                 ],
@@ -465,28 +404,18 @@ class _CollectorSettlementScreenState
       decoration: _cardDecoration,
       child: const Column(
         children: [
-          Icon(
-            Icons.bar_chart_outlined,
-            size: 40,
-            color: muted,
-          ),
+          Icon(Icons.bar_chart_outlined, size: 40, color: muted),
           SizedBox(height: 12),
           Text(
             'No settlements yet',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 16,
-            ),
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
           ),
           SizedBox(height: 6),
           Text(
             'Generate settlements for eligible farmers '
             'in the selected completed month.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: muted,
-              fontSize: 13,
-            ),
+            style: TextStyle(color: muted, fontSize: 13),
           ),
         ],
       ),
@@ -499,14 +428,8 @@ class _CollectorSettlementScreenState
       decoration: _cardDecoration,
       child: Column(
         children: [
-          Text(
-            _error!,
-            textAlign: TextAlign.center,
-          ),
-          TextButton(
-            onPressed: _load,
-            child: const Text('Retry'),
-          ),
+          Text(_error!, textAlign: TextAlign.center),
+          TextButton(onPressed: _load, child: const Text('Retry')),
         ],
       ),
     );
@@ -529,11 +452,7 @@ class _CollectorSettlementScreenState
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(32),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    color: navy,
-                  ),
-                ),
+                child: Center(child: CircularProgressIndicator(color: navy)),
               )
             else if (_error != null)
               _errorState()
@@ -547,7 +466,8 @@ class _CollectorSettlementScreenState
             SizedBox(
               height: 48,
               child: FilledButton.icon(
-                onPressed: _generating ||
+                onPressed:
+                    _generating ||
                         _loading ||
                         _error != null ||
                         !_isCompletedMonth
@@ -569,14 +489,9 @@ class _CollectorSettlementScreenState
                           color: Colors.white,
                         ),
                       )
-                    : const Icon(
-                        Icons.bar_chart,
-                        size: 20,
-                      ),
+                    : const Icon(Icons.bar_chart, size: 20),
                 label: Text(
-                  _generating
-                      ? 'Generating...'
-                      : 'Generate settlements',
+                  _generating ? 'Generating...' : 'Generate settlements',
                 ),
               ),
             ),
@@ -587,10 +502,7 @@ class _CollectorSettlementScreenState
                 child: Text(
                   'Settlement generation is available '
                   'after the month ends.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: muted,
-                  ),
+                  style: TextStyle(fontSize: 12, color: muted),
                 ),
               ),
 
@@ -608,10 +520,7 @@ class _CollectorSettlementScreenState
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                icon: const Icon(
-                  Icons.currency_exchange,
-                  size: 18,
-                ),
+                icon: const Icon(Icons.currency_exchange, size: 18),
                 label: const Text('Set monthly price'),
               ),
             ),
@@ -625,19 +534,15 @@ class _CollectorSettlementScreenState
 }
 
 class _MonthPickerDialog extends StatefulWidget {
-  const _MonthPickerDialog({
-    required this.initialMonth,
-  });
+  const _MonthPickerDialog({required this.initialMonth});
 
   final DateTime initialMonth;
 
   @override
-  State<_MonthPickerDialog> createState() =>
-      _MonthPickerDialogState();
+  State<_MonthPickerDialog> createState() => _MonthPickerDialogState();
 }
 
-class _MonthPickerDialogState
-    extends State<_MonthPickerDialog> {
+class _MonthPickerDialogState extends State<_MonthPickerDialog> {
   late int _year;
   late int _month;
 
@@ -660,18 +565,14 @@ class _MonthPickerDialogState
         children: [
           DropdownButtonFormField<int>(
             initialValue: _year,
-            decoration: const InputDecoration(
-              labelText: 'Year',
-            ),
-            items: List.generate(
-              currentYear - 2020 + 1,
-              (index) => 2020 + index,
-            ).reversed.map((year) {
-              return DropdownMenuItem(
-                value: year,
-                child: Text('$year'),
-              );
-            }).toList(),
+            decoration: const InputDecoration(labelText: 'Year'),
+            items:
+                List.generate(
+                  currentYear - 2020 + 1,
+                  (index) => 2020 + index,
+                ).reversed.map((year) {
+                  return DropdownMenuItem(value: year, child: Text('$year'));
+                }).toList(),
             onChanged: (value) {
               if (value != null) {
                 setState(() => _year = value);
@@ -681,19 +582,13 @@ class _MonthPickerDialogState
           const SizedBox(height: 16),
           DropdownButtonFormField<int>(
             initialValue: _month,
-            decoration: const InputDecoration(
-              labelText: 'Month',
-            ),
+            decoration: const InputDecoration(labelText: 'Month'),
             items: List.generate(12, (index) {
               final month = index + 1;
 
               return DropdownMenuItem(
                 value: month,
-                child: Text(
-                  DateFormat('MMMM').format(
-                    DateTime(2026, month),
-                  ),
-                ),
+                child: Text(DateFormat('MMMM').format(DateTime(2026, month))),
               );
             }),
             onChanged: (value) {
@@ -711,10 +606,7 @@ class _MonthPickerDialogState
         ),
         FilledButton(
           onPressed: () {
-            Navigator.pop(
-              context,
-              DateTime.utc(_year, _month, 1),
-            );
+            Navigator.pop(context, DateTime.utc(_year, _month, 1));
           },
           child: const Text('Apply'),
         ),

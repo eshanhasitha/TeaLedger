@@ -130,11 +130,10 @@ class _CollectorProfileScreenState
 
       _fillForm(updated);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Collector profile updated successfully.'),
-          backgroundColor: Color(0xFF28683A),
-        ),
+      showTeaLedgerMessage(
+        context,
+        'Collector profile updated successfully.',
+        type: TeaLedgerMessageType.success,
       );
     } catch (error) {
       if (!mounted) return;

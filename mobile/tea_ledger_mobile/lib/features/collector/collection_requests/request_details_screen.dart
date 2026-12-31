@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../shared/widgets/tea_ledger_confirm_dialog.dart';
 
 import '../dashboard/collector_today_provider.dart';
 import '../farmers/farmer_controller.dart';
@@ -61,11 +62,10 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
   }
 
   void _showMessage(String message, {bool error = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? requestRed : requestGreen,
-      ),
+    showTeaLedgerMessage(
+      context,
+      message,
+      type: error ? TeaLedgerMessageType.error : TeaLedgerMessageType.success,
     );
   }
 
@@ -123,10 +123,12 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
 
     var reason = '';
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showTeaLedgerCustomConfirmDialog(
       context: context,
-      builder: (dialogContext) => _buildDeclineDialog(
-        dialogContext,
+      title: 'Decline request?',
+      confirmLabel: 'Decline',
+      destructive: true,
+      content: _buildDeclineContent(
         request,
         onReasonChanged: (value) => reason = value,
       ),
@@ -621,8 +623,7 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
     );
   }
 
-  Widget _buildDeclineDialog(
-    BuildContext dialogContext,
+  Widget _buildDeclineContent(
     CollectionRequest request, {
     required ValueChanged<String> onReasonChanged,
   }) {
@@ -630,64 +631,32 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
         ? 'this farmer'
         : request.farmerName;
 
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text(
-        'Decline request?',
-        style: TextStyle(
-          color: requestNavy,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Are you sure you want to decline the collection request from '
-              '$farmer?',
-            ),
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Are you sure you want to decline the collection request from '
+            '$farmer?',
+          ),
 
-            const SizedBox(height: 16),
+          const SizedBox(height: 16),
 
-            TextField(
-              maxLines: 3,
-              maxLength: 500,
-              onChanged: onReasonChanged,
-              decoration: InputDecoration(
-                labelText: 'Reason (optional)',
-                hintText: 'Explain why you cannot collect',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
+          TextField(
+            maxLines: 3,
+            maxLength: 500,
+            onChanged: onReasonChanged,
+            decoration: InputDecoration(
+              labelText: 'Reason (optional)',
+              hintText: 'Explain why you cannot collect',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
-          style: TextButton.styleFrom(foregroundColor: requestNavy),
-          child: const Text('Cancel'),
-        ),
-
-        ElevatedButton(
-          onPressed: () => Navigator.pop(dialogContext, true),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: requestRed,
-            foregroundColor: Colors.white,
-            // The app theme makes buttons full width, which does not fit here.
-            minimumSize: const Size(0, 40),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
           ),
-          child: const Text('Decline'),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
