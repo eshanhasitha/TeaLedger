@@ -95,11 +95,6 @@ class CollectionRequestController extends ChangeNotifier {
     }
   }
 
-  Future<void> loadRequests({CollectionRequestStatus? status}) async {
-    setFilter(status);
-    await refresh();
-  }
-
   Future<bool> decideRequest({
     required CollectionRequest request,
     required bool accept,
