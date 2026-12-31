@@ -86,12 +86,9 @@ class CollectionRequestRepository {
     }
     if (todayOnly) {
       final now = DateTime.now();
-      final start = DateTime(now.year, now.month, now.day);
-      final end = start.add(const Duration(days: 1));
-      requests = requests.where((request) {
-        final date = request.requestedAt.toLocal();
-        return !date.isBefore(start) && date.isBefore(end);
-      }).toList();
+      requests = requests
+          .where((request) => request.belongsToToday(now))
+          .toList();
     }
     return requests;
   }

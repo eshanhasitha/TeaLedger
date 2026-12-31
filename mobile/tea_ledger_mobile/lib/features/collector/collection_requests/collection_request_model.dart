@@ -137,6 +137,25 @@ class CollectionRequest {
 
   bool get isNotCollected => status == CollectionRequestStatus.notCollected;
 
+  // Same rule as the backend's todayOnly filter, using Sri Lanka days.
+  // Unfinished requests stay on the list until they are collected, even when
+  // the farmer sent them on an earlier day.
+  bool belongsToToday(DateTime now) {
+    if (isPending) return true;
+    if (!isCollected && !isNotCollected) return false;
+
+    const offset = Duration(hours: 5, minutes: 30);
+
+    final finished = ((isCollected ? collectedAt : respondedAt) ?? requestedAt)
+        .toUtc()
+        .add(offset);
+    final today = now.toUtc().add(offset);
+
+    return finished.year == today.year &&
+        finished.month == today.month &&
+        finished.day == today.day;
+  }
+
   factory CollectionRequest.fromJson(Map<String, dynamic> json) {
     final quantity = json['estimatedQuantityKg'];
 
