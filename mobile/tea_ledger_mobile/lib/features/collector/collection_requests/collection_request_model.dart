@@ -85,6 +85,7 @@ class CollectionRequest {
     required this.requestedAt,
     this.numberOfBags,
     this.respondedAt,
+    this.acceptedAt,
     this.collectorNote,
     this.collectionId,
     this.collectedAt,
@@ -103,6 +104,7 @@ class CollectionRequest {
 
   final DateTime requestedAt;
   final DateTime? respondedAt;
+  final DateTime? acceptedAt;
 
   final String? collectorNote;
   final String? collectionId;
@@ -175,6 +177,9 @@ class CollectionRequest {
       respondedAt: json['respondedAt'] == null
           ? null
           : DateTime.parse(json['respondedAt'].toString()),
+      acceptedAt: json['acceptedAt'] == null
+          ? null
+          : DateTime.parse(json['acceptedAt'].toString()),
       collectorNote: json['collectorNote']?.toString(),
       collectionId: json['collectionId']?.toString(),
       collectedAt: json['collectedAt'] == null

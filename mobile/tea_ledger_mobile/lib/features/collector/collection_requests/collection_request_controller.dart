@@ -61,6 +61,16 @@ class CollectionRequestController extends ChangeNotifier {
       .where((request) => request.status == CollectionRequestStatus.pending)
       .length;
 
+  // Looks at every request, because a request leaves the filtered list as soon
+  // as its status changes.
+  CollectionRequest? findRequestById(String id) {
+    for (final request in _allRequests) {
+      if (request.id == id) return request;
+    }
+
+    return null;
+  }
+
   void _notify() {
     if (!_disposed) {
       notifyListeners();
