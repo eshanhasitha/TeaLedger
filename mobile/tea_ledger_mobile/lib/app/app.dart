@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:material_ui/material_ui.dart' as material_ui;
 
 import '../core/auth/auth_providers.dart';
@@ -52,9 +51,6 @@ class _TeaLedgerAppState extends ConsumerState<TeaLedgerApp> {
       routerConfig: router,
       locale: locale,
       localizationsDelegates: [
-        GlobalWidgetsLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
         ...material_ui.GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: const [Locale('en'), Locale('si')],

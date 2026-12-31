@@ -42,14 +42,15 @@ Future<bool> showTeaLedgerConfirmDialog({
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF193358),
+              ),
               child: Text(cancelLabel),
             ),
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               style: FilledButton.styleFrom(
-                backgroundColor: destructive
-                    ? const Color(0xFFB42318)
-                    : TeaLedgerTheme.primaryGreen,
+                backgroundColor: const Color(0xFF193358),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -89,14 +90,13 @@ Future<bool?> showTeaLedgerCustomConfirmDialog({
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
+          style: TextButton.styleFrom(foregroundColor: const Color(0xFF193358)),
           child: const Text('Cancel'),
         ),
         FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
           style: FilledButton.styleFrom(
-            backgroundColor: destructive
-                ? const Color(0xFFB42318)
-                : TeaLedgerTheme.primaryGreen,
+            backgroundColor: const Color(0xFF193358),
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
