@@ -8,14 +8,19 @@ import 'collection_request_repository.dart';
 
 final collectionRequestRepositoryProvider =
     Provider<CollectionRequestRepository>((ref) {
-      final userId = ref.read(authControllerProvider).user?.userId ?? '';
-      return CollectionRequestRepository(ref.read(apiClientProvider), userId);
+      // Only follow the signed-in collector. Other auth changes, such as the
+      // loading state while logging out, must not reset an open screen.
+      final userId = ref.watch(
+        authControllerProvider.select((auth) => auth.user?.userId ?? ''),
+      );
+
+      return CollectionRequestRepository(ref.watch(apiClientProvider), userId);
     });
 
 final collectionRequestControllerProvider =
-    ChangeNotifierProvider<CollectionRequestController>((ref) {
+    ChangeNotifierProvider.autoDispose<CollectionRequestController>((ref) {
       return CollectionRequestController(
-        ref.read(collectionRequestRepositoryProvider),
+        ref.watch(collectionRequestRepositoryProvider),
       );
     });
 
@@ -24,39 +29,69 @@ class CollectionRequestController extends ChangeNotifier {
 
   final CollectionRequestRepository _repository;
 
-  List<CollectionRequest> _requests = [];
-  CollectionRequestStatus? _selectedStatus;
+  // Every request of the collector. The status filter is applied on top of it,
+  // so the counts stay correct whichever filter is selected.
+  List<CollectionRequest> _allRequests = [];
+
+  CollectionRequestStatus? _selectedStatus = CollectionRequestStatus.pending;
 
   bool _isLoading = false;
+  bool _disposed = false;
+
   String? _errorMessage;
   String? _successMessage;
   String? _processingRequestId;
 
-  List<CollectionRequest> get requests => List.unmodifiable(_requests);
+  List<CollectionRequest> get requests => List.unmodifiable(
+    _selectedStatus == null
+        ? _allRequests
+        : _allRequests.where((request) => request.status == _selectedStatus),
+  );
+
   CollectionRequestStatus? get selectedStatus => _selectedStatus;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   String? get successMessage => _successMessage;
   String? get processingRequestId => _processingRequestId;
+  bool get isProcessing => _processingRequestId != null;
 
-  int get pendingCount => _requests
+  int get totalCount => _allRequests.length;
+
+  int get pendingCount => _allRequests
       .where((request) => request.status == CollectionRequestStatus.pending)
       .length;
 
-  Future<void> loadRequests({CollectionRequestStatus? status}) async {
+  void _notify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  void setFilter(CollectionRequestStatus? status) {
     _selectedStatus = status;
+    _notify();
+  }
+
+  Future<void> refresh() async {
+    // A refresh must not overwrite a decision that is still being saved.
+    if (_disposed || _isLoading || isProcessing) return;
+
     _isLoading = true;
     _errorMessage = null;
     _successMessage = null;
-    notifyListeners();
+    _notify();
 
     try {
-      _requests = await _repository.getRequests(status: status);
+      final result = await _repository.getRequests();
+
+      // Newest requests first.
+      _allRequests = [...result]
+        ..sort((a, b) => b.requestedAt.compareTo(a.requestedAt));
     } catch (error) {
       _errorMessage = _repository.getErrorMessage(error);
     } finally {
       _isLoading = false;
-      notifyListeners();
+      _notify();
     }
   }
 
@@ -65,18 +100,24 @@ class CollectionRequestController extends ChangeNotifier {
     required bool accept,
     String? note,
   }) async {
-    if (_processingRequestId != null) return false;
+    if (_disposed || _isLoading || isProcessing) return false;
 
-    if (request.status != CollectionRequestStatus.pending) {
+    final stillPending = _allRequests.any(
+      (item) =>
+          item.id == request.id &&
+          item.status == CollectionRequestStatus.pending,
+    );
+
+    if (!stillPending) {
       _errorMessage = 'Only pending requests can be processed.';
-      notifyListeners();
+      _notify();
       return false;
     }
 
     _processingRequestId = request.id;
     _errorMessage = null;
     _successMessage = null;
-    notifyListeners();
+    _notify();
 
     try {
       final updated = await _repository.decideRequest(
@@ -86,15 +127,9 @@ class CollectionRequestController extends ChangeNotifier {
       );
 
       // Replace the old item with the server response.
-      _requests = _requests
+      _allRequests = _allRequests
           .map((item) => item.id == updated.id ? updated : item)
           .toList();
-
-      // When a status filter is active, remove the item if it no longer
-      // belongs in the filtered result.
-      if (_selectedStatus != null && updated.status != _selectedStatus) {
-        _requests = _requests.where((item) => item.id != updated.id).toList();
-      }
 
       _successMessage = accept
           ? 'Request accepted successfully.'
@@ -106,13 +141,19 @@ class CollectionRequestController extends ChangeNotifier {
       return false;
     } finally {
       _processingRequestId = null;
-      notifyListeners();
+      _notify();
     }
   }
 
   void clearMessages() {
     _errorMessage = null;
     _successMessage = null;
-    notifyListeners();
+    _notify();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

@@ -251,6 +251,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 state.uri.path == '/collector/record-collection',
             isMonthlyTeaPrice:
                 state.uri.path == '/collector/settlement/tea-price',
+            isCollectionRequests: state.uri.path == '/collector/requests',
           );
         },
         branches: [
@@ -262,6 +263,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const CollectorDashboardScreen(),
 
                 routes: [
+                  GoRoute(
+                    path: 'requests',
+                    builder: (context, state) =>
+                        const CollectionRequestScreen(),
+                  ),
                   GoRoute(
                     path: 'record-collection',
 
@@ -368,11 +374,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
-      ),
-
-      GoRoute(
-        path: '/collector/requests',
-        builder: (context, state) => const CollectionRequestScreen(),
       ),
 
       GoRoute(
