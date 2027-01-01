@@ -529,6 +529,92 @@ class _RecordCollectionScreenState
     ref.read(collectionReviewProvider.notifier).state = false;
   }
 
+  Future<void> _openNextRequest() async {
+    if (_loadingNextRequest || _saving) return;
+
+    setState(() {
+      _loadingNextRequest = true;
+    });
+
+    try {
+      final user = ref.read(authControllerProvider).user;
+
+      if (user == null) {
+        throw StateError('Your session has expired.');
+      }
+
+      final apiClient = ref.read(apiClientProvider);
+
+      final repository = CollectionRequestRepository(apiClient, user.userId);
+
+      final requests = await repository.getRequests(todayOnly: true);
+
+      final candidates = requests.where((item) {
+        if (item.id == request.id) return false;
+
+        return item.status == CollectionRequestStatus.pending ||
+            item.status == CollectionRequestStatus.accepted;
+      }).toList();
+
+      // Prioritize the oldest unfinished request.
+
+      candidates.sort((a, b) => a.requestedAt.compareTo(b.requestedAt));
+
+      CollectionRequest? nextRequest;
+
+      for (final candidate in candidates) {
+        final savedOperation = await _syncQueue.forRequest(
+          collectorUserId: user.userId,
+          requestId: candidate.id,
+        );
+
+        // Skip requests already recorded on this device,
+        // including operations awaiting synchronization.
+
+        if (savedOperation != null) {
+          continue;
+        }
+
+        nextRequest = candidate;
+        break;
+      }
+
+      if (!mounted) return;
+
+      if (nextRequest == null) {
+        showTeaLedgerMessage(
+          context,
+          'No more collection requests are available.',
+          type: TeaLedgerMessageType.info,
+        );
+
+        _backToTodayList();
+
+        return;
+      }
+
+      // Replace the current request using the existing
+      // Record Collection route.
+
+      _navigateToNextCollection(nextRequest);
+    } catch (_) {
+      if (!mounted) return;
+
+      showTeaLedgerMessage(
+        context,
+        'Unable to load the next request. '
+        'Please return to today’s collection list.',
+        type: TeaLedgerMessageType.info,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingNextRequest = false;
+        });
+      }
+    }
+  }
+
   BoxDecoration _cardDecoration({Color color = Colors.white}) {
     return BoxDecoration(
       color: color,
