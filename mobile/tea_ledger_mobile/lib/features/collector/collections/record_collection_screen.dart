@@ -172,6 +172,66 @@ class _RecordCollectionScreenState
   }
 
   Future<void> _retrySavedOperation() async {
+    Future<CollectionRequest?> _getServerRecordedRequest({
+      required double expectedWeight,
+    }) async {
+      try {
+        final apiClient = ref.read(apiClientProvider);
+
+        final response = await apiClient.dio.get(
+          ApiEndpoints.collectorCollectionRequests,
+        );
+
+        final rows = response.data;
+
+        if (rows is! List) return null;
+
+        for (final row in rows) {
+          if (row is! Map) continue;
+
+          if (row['id']?.toString() != request.id) {
+            continue;
+          }
+
+          final latest = CollectionRequest.fromJson(
+            Map<String, dynamic>.from(row),
+          );
+
+          if (latest.status != CollectionRequestStatus.collected) {
+            return null;
+          }
+
+          if (latest.collectionId == null || latest.finalWeightKg == null) {
+            return null;
+          }
+
+          final actualWeight = latest.finalWeightKg!;
+
+          if (!actualWeight.isFinite || actualWeight <= 0) {
+            return null;
+          }
+
+          // Compare weights using the existing
+          // three-decimal-place precision.
+          final actualGrams = (actualWeight * 1000).round();
+
+          final expectedGrams = (expectedWeight * 1000).round();
+
+          if (actualGrams != expectedGrams) {
+            return null;
+          }
+
+          return latest;
+        }
+
+        return null;
+      } catch (_) {
+        // Never report a verified result when
+        // server confirmation cannot be retrieved.
+        return null;
+      }
+    }
+
     if (_saving || _savedOperation == null) return;
     setState(() {
       _saving = true;
