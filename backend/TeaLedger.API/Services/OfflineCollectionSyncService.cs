@@ -94,6 +94,8 @@ public class OfflineCollectionSyncService
                 continue;
             }
 
+            var collectedAt = NormalizeCollectedAt(item.CollectedAt);
+
             var existingOperation = await _db.OfflineCollectionSyncs
                 .AsNoTracking()
                 .SingleOrDefaultAsync(
@@ -113,6 +115,61 @@ public class OfflineCollectionSyncService
                         "This operation ID was already used for another request.");
 
                     continue;
+                }
+
+                var payloadMismatch =
+                    existingOperation.ClientCollectedAt != collectedAt ||
+                    (existingOperation.PayloadCaptured &&
+                     (existingOperation.GrossWeight != item.GrossWeight ||
+                      existingOperation.WaterReduction != item.WaterReduction ||
+                      existingOperation.BagWeight != item.BagWeight ||
+                      existingOperation.OtherReduction != item.OtherReduction));
+
+                if (payloadMismatch)
+                {
+                    AddResult(
+                        response,
+                        item,
+                        OfflineSyncStatus.Conflict,
+                        existingOperation.CollectionId,
+                        "This operation ID was already used with different collection date or measurements.");
+
+                    continue;
+                }
+
+                if (!existingOperation.PayloadCaptured)
+                {
+                    if (existingOperation.CollectionId.HasValue)
+                    {
+                        var legacyVerification = await _db.WeightVerifications
+                            .AsNoTracking()
+                            .SingleOrDefaultAsync(
+                                x => x.CollectionId == existingOperation.CollectionId.Value,
+                                ct);
+                        if (legacyVerification is not null &&
+                            (legacyVerification.GrossWeight != item.GrossWeight ||
+                             legacyVerification.WaterReduction != item.WaterReduction ||
+                             legacyVerification.BagWeight != item.BagWeight ||
+                             legacyVerification.OtherReduction != item.OtherReduction))
+                        {
+                            AddResult(
+                                response,
+                                item,
+                                OfflineSyncStatus.Conflict,
+                                existingOperation.CollectionId,
+                                "This collection was already verified with different weights.");
+                            continue;
+                        }
+                    }
+
+                    var legacyRecord = await _db.OfflineCollectionSyncs
+                        .SingleAsync(x => x.Id == existingOperation.Id, ct);
+                    legacyRecord.GrossWeight = item.GrossWeight;
+                    legacyRecord.WaterReduction = item.WaterReduction;
+                    legacyRecord.BagWeight = item.BagWeight;
+                    legacyRecord.OtherReduction = item.OtherReduction;
+                    legacyRecord.PayloadCaptured = true;
+                    await _db.SaveChangesAsync(ct);
                 }
 
                 if (existingOperation.Status == OfflineSyncStatus.Synced &&
@@ -138,6 +195,25 @@ public class OfflineCollectionSyncService
                             existingOperation.Status == OfflineSyncStatus.Synced);
                 }
 
+                continue;
+            }
+
+            try
+            {
+                _ = WeightVerificationService.CalculateFinalWeight(
+                    item.GrossWeight,
+                    item.WaterReduction,
+                    item.BagWeight,
+                    item.OtherReduction);
+            }
+            catch (ArgumentException ex)
+            {
+                AddResult(
+                    response,
+                    item,
+                    OfflineSyncStatus.Rejected,
+                    null,
+                    ex.Message);
                 continue;
             }
 
@@ -186,6 +262,24 @@ public class OfflineCollectionSyncService
                 continue;
             }
 
+            var monthAlreadySettled = await _db.Settlements
+                .AnyAsync(x =>
+                    x.FarmerId == request.FarmerId &&
+                    x.Year == collectedAt.Year &&
+                    x.Month == collectedAt.Month &&
+                    x.Status != SettlementStatus.Cancelled,
+                    ct);
+            if (monthAlreadySettled)
+            {
+                AddResult(
+                    response,
+                    item,
+                    OfflineSyncStatus.Conflict,
+                    null,
+                    "This collection month already has a settlement. Backdated collection sync is blocked.");
+                continue;
+            }
+
             var collectionAlreadyExists = await _db.Collections
                 .AnyAsync(
                     x => x.RequestId == request.Id,
@@ -202,15 +296,6 @@ public class OfflineCollectionSyncService
 
                 continue;
             }
-
-            var collectedAt = item.CollectedAt.Kind switch
-            {
-                DateTimeKind.Utc => item.CollectedAt,
-                DateTimeKind.Local => item.CollectedAt.ToUniversalTime(),
-                _ => DateTime.SpecifyKind(
-                    item.CollectedAt,
-                    DateTimeKind.Utc)
-            };
 
             var now = DateTime.UtcNow;
 
@@ -246,6 +331,11 @@ public class OfflineCollectionSyncService
                 CollectionId = collection.Id,
                 Status = OfflineSyncStatus.Synced,
                 ClientCollectedAt = collectedAt,
+                GrossWeight = item.GrossWeight,
+                WaterReduction = item.WaterReduction,
+                BagWeight = item.BagWeight,
+                OtherReduction = item.OtherReduction,
+                PayloadCaptured = true,
                 ReceivedAt = now,
                 SyncedAt = now
             };
@@ -280,7 +370,13 @@ public class OfflineCollectionSyncService
                         ct);
 
                 if (concurrentlyProcessed is not null &&
-                    concurrentlyProcessed.RequestId == item.RequestId)
+                    concurrentlyProcessed.RequestId == item.RequestId &&
+                    concurrentlyProcessed.ClientCollectedAt == collectedAt &&
+                    (!concurrentlyProcessed.PayloadCaptured ||
+                     (concurrentlyProcessed.GrossWeight == item.GrossWeight &&
+                      concurrentlyProcessed.WaterReduction == item.WaterReduction &&
+                      concurrentlyProcessed.BagWeight == item.BagWeight &&
+                      concurrentlyProcessed.OtherReduction == item.OtherReduction)))
                 {
                     if (concurrentlyProcessed.Status == OfflineSyncStatus.Synced &&
                         concurrentlyProcessed.CollectionId.HasValue)
@@ -326,6 +422,16 @@ public class OfflineCollectionSyncService
         }
 
         return response;
+    }
+
+    private static DateTime NormalizeCollectedAt(DateTime collectedAt)
+    {
+        return collectedAt.Kind switch
+        {
+            DateTimeKind.Utc => collectedAt,
+            DateTimeKind.Local => collectedAt.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(collectedAt, DateTimeKind.Utc)
+        };
     }
 
     private async Task CompleteVerificationAsync(

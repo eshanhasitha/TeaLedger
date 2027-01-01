@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 using System.Text.Json;
 using TeaLedger.API.Data;
 using TeaLedger.API.DTOs.TeaPrices;
@@ -88,6 +89,37 @@ public sealed class TeaPriceService : ITeaPriceService
                 "EffectiveFrom must fall within the selected month.");
         }
 
+        await using var transaction =
+            await _db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, ct);
+
+        var farmerIds = await _db.Farmers
+            .AsNoTracking()
+            .Where(x => x.CollectorId == collectorId)
+            .OrderBy(x => x.Id)
+            .Select(x => x.Id)
+            .ToListAsync(ct);
+
+        foreach (var farmerId in farmerIds)
+        {
+            await _db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT \"Id\" FROM \"Farmers\" WHERE \"Id\" = {farmerId} FOR UPDATE",
+                ct);
+        }
+
+        var hasSettlement = await _db.Settlements
+            .AnyAsync(x =>
+                x.Farmer.CollectorId == collectorId &&
+                x.Year == input.Year &&
+                x.Month == input.Month &&
+                x.Status != SettlementStatus.Cancelled,
+                ct);
+        if (hasSettlement)
+        {
+            throw new InvalidOperationException(
+                "The monthly tea price cannot be changed after a settlement has been created for that month.");
+        }
+
         var existing = await _db.TeaPrices
             .SingleOrDefaultAsync(
                 x => x.CollectorId == collectorId &&
@@ -122,9 +154,6 @@ public sealed class TeaPriceService : ITeaPriceService
         existing.UpdatedAt = now;
 
         // Save price and audit event in the same database transaction.
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync(ct);
-
         await _db.SaveChangesAsync(ct);
 
         var pricedMonthStart = new DateTime(

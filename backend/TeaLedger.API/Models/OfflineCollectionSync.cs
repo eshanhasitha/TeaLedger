@@ -28,6 +28,16 @@ public class OfflineCollectionSync
 
     public DateTime ClientCollectedAt { get; set; }
 
+    public decimal GrossWeight { get; set; }
+
+    public decimal WaterReduction { get; set; }
+
+    public decimal BagWeight { get; set; }
+
+    public decimal OtherReduction { get; set; }
+
+    public bool PayloadCaptured { get; set; }
+
     public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime? SyncedAt { get; set; }

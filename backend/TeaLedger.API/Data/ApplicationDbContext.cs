@@ -455,6 +455,14 @@ public class ApplicationDbContext : DbContext
             entity.Property(x => x.ErrorMessage)
                 .HasMaxLength(1000);
 
+            entity.Property(x => x.GrossWeight).HasPrecision(12, 3);
+            entity.Property(x => x.WaterReduction).HasPrecision(12, 3);
+            entity.Property(x => x.BagWeight).HasPrecision(12, 3);
+            entity.Property(x => x.OtherReduction).HasPrecision(12, 3);
+            entity.Property(x => x.PayloadCaptured)
+                .HasDefaultValue(false)
+                .IsRequired();
+
             // A collector cannot submit the same operation twice.
             entity.HasIndex(x => new
             {

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 using TeaLedger.API.Data;
 using TeaLedger.API.DTOs.Collections;
 using TeaLedger.API.DTOs.Passbook;
@@ -161,6 +162,68 @@ public class WeightVerificationService
         var collectionYear = collection.CollectedAt.Year;
         var collectionMonth = collection.CollectedAt.Month;
 
+        await using var transaction =
+            await _db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, ct);
+
+        await _db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT \"Id\" FROM \"Farmers\" WHERE \"Id\" = {collection.FarmerId} FOR UPDATE",
+            ct);
+
+        // Reload after acquiring the farmer lock so concurrent verifications
+        // and settlement finalization are observed before financial writes.
+        await _db.Entry(collection).ReloadAsync(ct);
+
+        var retryVerification = await _db.WeightVerifications
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.CollectionId == collectionId, ct);
+        if (retryVerification is not null)
+        {
+            if (retryVerification.GrossWeight != input.GrossWeight ||
+                retryVerification.WaterReduction != input.WaterReduction ||
+                retryVerification.BagWeight != input.BagWeight ||
+                retryVerification.OtherReduction != input.OtherReduction)
+            {
+                throw new InvalidOperationException(
+                    "This collection was already verified with different weights.");
+            }
+
+            var retryPassbook = await _db.PassbookEntries
+                .AsNoTracking()
+                .SingleOrDefaultAsync(x => x.CollectionId == collectionId, ct);
+            if (retryPassbook is null)
+            {
+                throw new InvalidOperationException(
+                    "The verified collection has no passbook entry and needs recovery.");
+            }
+
+            await transaction.CommitAsync(ct);
+            return new PassbookEntryDto
+            {
+                Id = retryPassbook.Id,
+                CollectionId = retryPassbook.CollectionId,
+                GrossWeight = retryPassbook.GrossWeight,
+                TotalReduction = retryPassbook.TotalReduction,
+                FinalWeight = retryPassbook.FinalWeight,
+                PricePerKg = collection.PricePerKg,
+                TotalAmount = collection.TotalAmount,
+                RecordedAt = retryPassbook.RecordedAt
+            };
+        }
+
+        var hasSettlement = await _db.Settlements
+            .AnyAsync(x =>
+                x.FarmerId == collection.FarmerId &&
+                x.Year == collectionYear &&
+                x.Month == collectionMonth &&
+                x.Status != SettlementStatus.Cancelled,
+                ct);
+        if (hasSettlement)
+        {
+            throw new InvalidOperationException(
+                "This collection month already has a settlement. Backdated verification is blocked to protect the settlement.");
+        }
+
         var applicablePrice = await _db.TeaPrices
             .Where(x =>
                 x.CollectorId == collector.Id &&
@@ -175,9 +238,6 @@ public class WeightVerificationService
             : TeaPriceService.CalculateAmount(
                 finalWeight,
                 applicablePrice.PricePerKg);
-
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync(ct);
 
         collection.GrossWeight = input.GrossWeight;
         collection.WaterReduction = input.WaterReduction;
