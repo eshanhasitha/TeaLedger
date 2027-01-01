@@ -337,26 +337,47 @@ class _RecordCollectionScreenState
   }
 
   Future<void> _saveCollection() async {
-    if (_saving || _saved || _loadingSavedOperation || !_isVerifying) return;
-    final weights = _reviewWeights;
-    final collectedAt = _reviewDate;
-    if (weights == null || collectedAt == null) {
-      setState(() => _error = 'Review the collection before saving.');
+    if (_saving || _saved || _loadingSavedOperation || !_isVerifying) {
       return;
     }
+
+    final weights = _reviewWeights;
+    final collectedAt = _reviewDate;
+
+    if (weights == null || collectedAt == null) {
+      setState(() {
+        _error = 'Review the collection before saving.';
+      });
+
+      return;
+    }
+
     final validationError = weights.validate();
+
     if (validationError != null) {
-      setState(() => _error = validationError);
+      setState(() {
+        _error = validationError;
+      });
+
       return;
     }
 
     final apiClient = ref.read(apiClientProvider);
+
     final user = ref.read(authControllerProvider).user;
+
     if (user == null) {
-      setState(() => _error = 'Your session has expired. Please log in again.');
+      setState(() {
+        _error =
+            'Your session has expired. '
+            'Please log in again.';
+      });
+
       return;
     }
+
     final collectorUserId = user.userId;
+
     final repository = RecordCollectionRepository(apiClient, collectorUserId);
 
     setState(() {
@@ -364,8 +385,13 @@ class _RecordCollectionScreenState
       _error = null;
     });
 
+    PendingCollectionOperation? queuedOperation;
+
     try {
-      await _syncQueue.enqueue(
+      // STEP 1:
+      // Save measurements to the existing SQLite queue.
+
+      queuedOperation = await _syncQueue.enqueue(
         collectorUserId: collectorUserId,
         requestId: request.id,
         collectedAt: collectedAt,
@@ -376,46 +402,96 @@ class _RecordCollectionScreenState
         requestNeedsAcceptance:
             request.status == CollectionRequestStatus.pending,
       );
-      final connectivity = await Connectivity().checkConnectivity();
-      if (connectivity.any((state) => state != ConnectivityResult.none)) {
-        await _syncService.syncPending();
-      }
-
-      final savedOperation = await _syncQueue.forRequest(
-        collectorUserId: collectorUserId,
-        requestId: request.id,
-      );
-      final synced = savedOperation?.status == 'synced';
 
       if (!mounted) return;
+
+      // STEP 2:
+      // Lock the measurements once persisted.
 
       setState(() {
         _saved = true;
-        _savedOperation = savedOperation;
+        _savedOperation = queuedOperation;
       });
 
-      ref.invalidate(collectorTodayProvider);
+      // STEP 3:
+      // Check connectivity and attempt synchronization.
 
-      showTeaLedgerMessage(
-        context,
-        synced
-            ? 'Collection synced and passbook updated.'
-            : savedOperation?.lastError == null
-            ? 'Measurements saved on this device and awaiting sync. The passbook updates after the server confirms them.'
-            : 'Measurements saved on this device. Sync is still pending: ${savedOperation!.lastError}',
-        type: synced ? TeaLedgerMessageType.success : TeaLedgerMessageType.info,
+      final connectivity = await Connectivity().checkConnectivity();
+
+      final online = connectivity.any(
+        (state) => state != ConnectivityResult.none,
       );
 
-      _finishCollection();
+      if (online) {
+        await _syncService.syncPending();
+      }
+
+      // STEP 4:
+      // Retrieve the status of this specific operation.
+
+      final latestOperation = await _syncQueue.forRequest(
+        collectorUserId: collectorUserId,
+        requestId: request.id,
+      );
+
+      if (!mounted) return;
+
+      // STEP 5:
+      // Confirm the result directly from the server.
+
+      CollectionRequest? serverRecord;
+
+      if (online && latestOperation?.status == 'synced') {
+        serverRecord = await _getServerRecordedRequest(
+          expectedWeight: weights.finalWeight,
+        );
+      }
+
+      if (!mounted) return;
+
+      // STEP 6:
+      // Display the correct result screen.
+
+      _openRecordedScreen(
+        verified: serverRecord != null,
+        netWeight: serverRecord?.finalWeightKg ?? weights.finalWeight,
+        recordedAt: serverRecord?.collectedAt ?? collectedAt,
+        syncError: serverRecord == null
+            ? 'Server confirmation is still pending.'
+            : null,
+      );
+
+      ref.invalidate(collectorTodayProvider);
     } catch (error) {
       if (!mounted) return;
+
+      if (queuedOperation != null) {
+        // Measurements already exist in SQLite.
+        // Do not allow the collector to create another
+        // operation for the same request.
+
+        _openRecordedScreen(
+          verified: false,
+          netWeight: weights.finalWeight,
+          recordedAt: collectedAt,
+          syncError:
+              'Measurements are saved locally. '
+              'Server confirmation is not available.',
+        );
+
+        ref.invalidate(collectorTodayProvider);
+
+        return;
+      }
 
       setState(() {
         _error = repository.getErrorMessage(error);
       });
     } finally {
       if (mounted) {
-        setState(() => _saving = false);
+        setState(() {
+          _saving = false;
+        });
       }
     }
   }
