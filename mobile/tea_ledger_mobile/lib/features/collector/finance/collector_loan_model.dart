@@ -117,6 +117,7 @@ class CollectorLoanRepayment {
     required this.loanId,
     required this.amount,
     required this.paymentMethod,
+    required this.isAppliedToSettlement,
     required this.paidAt,
     this.reference,
     this.notes,
@@ -129,13 +130,15 @@ class CollectorLoanRepayment {
 
   final String paymentMethod;
 
+  final bool isAppliedToSettlement;
+
   final DateTime paidAt;
 
   final String? reference;
   final String? notes;
 
-  // The backend has two methods: Cash and TeaProceeds (withheld from a
-  // monthly settlement).
+  // The backend has two methods: Cash and TeaProceeds (applied when the
+  // month's settlement has enough earnings).
   String get paymentMethodLabel {
     final method = paymentMethod.toLowerCase();
 
@@ -144,7 +147,9 @@ class CollectorLoanRepayment {
     }
 
     if (method == 'teaproceeds') {
-      return 'Deducted at settlement';
+      return isAppliedToSettlement
+          ? 'Deducted at settlement'
+          : 'Waiting for monthly earnings';
     }
 
     return paymentMethod;
@@ -159,6 +164,8 @@ class CollectorLoanRepayment {
       amount: (json['amount'] as num).toDouble(),
 
       paymentMethod: json['paymentMethod']?.toString() ?? 'Unknown',
+
+      isAppliedToSettlement: json['isAppliedToSettlement'] as bool? ?? true,
 
       paidAt: DateTime.parse(json['paidAt'].toString()),
 
