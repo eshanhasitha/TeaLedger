@@ -320,7 +320,9 @@ class _RecordCollectionScreenState
         context,
         synced
             ? 'Collection synced and passbook updated.'
-            : 'Measurements saved on this device and awaiting sync. The passbook updates after the server confirms them.',
+            : savedOperation?.lastError == null
+            ? 'Measurements saved on this device and awaiting sync. The passbook updates after the server confirms them.'
+            : 'Measurements saved on this device. Sync is still pending: ${savedOperation!.lastError}',
         type: synced ? TeaLedgerMessageType.success : TeaLedgerMessageType.info,
       );
 
