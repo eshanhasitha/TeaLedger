@@ -3,12 +3,15 @@ using TeaLedger.API.Models;
 
 namespace TeaLedger.API.Interfaces;
 
+public sealed record DeductionCreateResult(DeductionDto Deduction, bool IsReplay);
+
 public interface IDeductionService
 {
-    Task<DeductionDto> CreateAsync(
+    Task<DeductionCreateResult> CreateAsync(
         Guid collectorUserId,
         Guid farmerId,
         CreateDeductionDto input,
+        Guid idempotencyKey,
         CancellationToken ct);
 
     Task<IReadOnlyList<DeductionDto>> GetCollectorAsync(

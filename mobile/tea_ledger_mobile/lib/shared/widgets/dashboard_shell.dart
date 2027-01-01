@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/localization/app_strings.dart';
 import '../../features/collector/dashboard/collector_dashboard_screen.dart';
+import '../../features/collector/collections/collection_review_provider.dart';
 import '../../features/farmer/dashboard/farmer_dashboard_screen.dart';
 import 'dashboard_bottom_nav.dart';
 import 'dashboard_header.dart';
@@ -281,6 +282,9 @@ class CollectorShellScaffold extends ConsumerWidget {
     final auth = ref.watch(authControllerProvider);
 
     final fullName = auth.user?.fullName ?? 'Collector';
+    final isVerifyingCollection = isRecordCollection
+        ? ref.watch(collectionReviewProvider)
+        : false;
 
     // Monthly Tea Price belongs to Settlement, even when it is opened from
     // the Today dashboard. Collection requests always belong to Today.
@@ -316,7 +320,7 @@ class CollectorShellScaffold extends ConsumerWidget {
               _buildPageHeader(
                 context,
                 fullName,
-                title: 'Record Collection',
+                title: isVerifyingCollection ? 'Verify Collection' : 'Record Collection',
                 fallbackRoute: '/collector',
               )
             else if (isMonthlyTeaPrice)

@@ -62,6 +62,15 @@ public sealed class SettlementService : ISettlementService
             year, month, 1, 0, 0, 0, DateTimeKind.Utc);
     }
 
+    private static void ValidateSettlementPeriod(int year, int month)
+    {
+        if (year < 2020 || year > 2100)
+            throw new ArgumentException("Invalid settlement year.");
+
+        if (month < 1 || month > 12)
+            throw new ArgumentException("Invalid settlement month.");
+    }
+
     private static bool IsSettlementUniqueViolation(Exception exception)
     {
         for (var current = exception; current is not null; current = current.InnerException)
@@ -205,7 +214,8 @@ public sealed class SettlementService : ISettlementService
     private async Task<SettlementDto> CreateCoreAsync(
         Guid adminUserId,
         CreateSettlementDto input,
-        CancellationToken ct)
+        CancellationToken ct,
+        Guid? requiredCollectorId = null)
     {
         if (input.FarmerId == Guid.Empty)
             throw new ArgumentException("FarmerId is required.");
@@ -220,6 +230,14 @@ public sealed class SettlementService : ISettlementService
             input.LoanRepaymentAmount,
             nameof(input.LoanRepaymentAmount));
 
+        await using var transaction =
+            await _db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, ct);
+
+        await _db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT \"Id\" FROM \"Farmers\" WHERE \"Id\" = {input.FarmerId} FOR UPDATE",
+            ct);
+
         var farmer = await _db.Farmers
             .Include(x => x.User)
             .SingleOrDefaultAsync(
@@ -229,16 +247,19 @@ public sealed class SettlementService : ISettlementService
         if (farmer is null)
             throw new KeyNotFoundException("Farmer not found.");
 
+        if (requiredCollectorId.HasValue &&
+            farmer.CollectorId != requiredCollectorId.Value)
+        {
+            throw new UnauthorizedAccessException(
+                "This farmer is not assigned to your account.");
+        }
+
         if (!farmer.IsActive || !farmer.User.IsActive)
             throw new InvalidOperationException(
                 "Cannot create a settlement for an inactive farmer.");
 
         var start = MonthStartUtc(input.Year, input.Month);
         var end = start.AddMonths(1);
-
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable, ct);
 
         var exists = await _db.Settlements.AnyAsync(
             x => x.FarmerId == input.FarmerId &&
@@ -499,6 +520,14 @@ public sealed class SettlementService : ISettlementService
             await _db.Database.BeginTransactionAsync(
                 IsolationLevel.Serializable, ct);
 
+        var farmerIdForLock = await _db.Settlements
+            .Where(x => x.Id == settlementId)
+            .Select(x => x.FarmerId)
+            .SingleOrDefaultAsync(ct);
+        if (farmerIdForLock != Guid.Empty)
+            await _db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT \"Id\" FROM \"Farmers\" WHERE \"Id\" = {farmerIdForLock} FOR UPDATE", ct);
+
         var settlement = await _db.Settlements
             .Include(x => x.Farmer)
                 .ThenInclude(x => x.User)
@@ -708,5 +737,184 @@ public sealed class SettlementService : ISettlementService
             .ToListAsync(ct);
 
         return rows.Select(Map).ToList();
+    }
+
+    public async Task<IReadOnlyList<SettlementDto>>
+        GetCollectorMonthlySettlementsAsync(
+            Guid collectorUserId,
+            int year,
+            int month,
+            CancellationToken ct)
+    {
+        ValidateSettlementPeriod(year, month);
+
+        var collectorId = await GetCollectorIdAsync(
+            collectorUserId, ct);
+
+        var rows = await SettlementQuery()
+            .Where(x =>
+                x.Farmer.CollectorId == collectorId &&
+                x.Year == year &&
+                x.Month == month)
+            .OrderBy(x => x.Farmer.User.FullName)
+            .ToListAsync(ct);
+
+        return rows.Select(Map).ToList();
+    }
+
+    public async Task<SettlementDto> GetCollectorSettlementAsync(
+        Guid collectorUserId,
+        Guid settlementId,
+        CancellationToken ct)
+    {
+        var collectorId = await GetCollectorIdAsync(
+            collectorUserId, ct);
+
+        var settlement = await SettlementQuery()
+            .SingleOrDefaultAsync(x =>
+                x.Id == settlementId &&
+                x.Farmer.CollectorId == collectorId,
+                ct);
+
+        if (settlement is null)
+            throw new KeyNotFoundException("Settlement not found.");
+
+        return Map(settlement);
+    }
+
+    public async Task<GenerateCollectorSettlementsResultDto>
+        GenerateCollectorSettlementsAsync(
+            Guid collectorUserId,
+            GenerateCollectorSettlementsDto input,
+            CancellationToken ct)
+    {
+        ValidateSettlementPeriod(input.Year, input.Month);
+
+        var collectorId = await GetCollectorIdAsync(
+            collectorUserId, ct);
+
+        var start = MonthStartUtc(input.Year, input.Month);
+        var end = start.AddMonths(1);
+
+        if (end > DateTime.UtcNow)
+        {
+            throw new InvalidOperationException(
+                "Settlements can only be generated for completed months.");
+        }
+
+        var farmers = await _db.Farmers
+            .AsNoTracking()
+            .Where(x =>
+                x.CollectorId == collectorId &&
+                x.IsActive &&
+                x.User.IsActive)
+            .Select(x => new
+            {
+                x.Id,
+                Name = x.User.FullName
+            })
+            .ToListAsync(ct);
+
+        var result = new GenerateCollectorSettlementsResultDto
+        {
+            Year = input.Year,
+            Month = input.Month
+        };
+
+        foreach (var farmer in farmers)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            try
+            {
+                var exists = await _db.Settlements
+                    .AnyAsync(x =>
+                        x.FarmerId == farmer.Id &&
+                        x.Year == input.Year &&
+                        x.Month == input.Month,
+                        ct);
+
+                if (exists)
+                {
+                    result.SkippedCount++;
+                    continue;
+                }
+
+                var hasEarnings = await _db.FinancialLedgerEntries
+                    .AnyAsync(x =>
+                        x.FarmerId == farmer.Id &&
+                        x.OccurredAt >= start &&
+                        x.OccurredAt < end &&
+                        x.TransactionType ==
+                            FinancialTransactionType.CollectionEarning &&
+                        x.Direction == FinancialDirection.Credit &&
+                        x.Amount > 0,
+                        ct);
+
+                if (!hasEarnings)
+                {
+                    result.SkippedCount++;
+                    continue;
+                }
+
+                await CreateCoreAsync(
+                    collectorUserId,
+                    new CreateSettlementDto
+                    {
+                        FarmerId = farmer.Id,
+                        Year = input.Year,
+                        Month = input.Month,
+                        LoanRepaymentAmount = 0m
+                    },
+                    ct,
+                    collectorId);
+
+                result.GeneratedCount++;
+            }
+            catch (Exception ex)
+                when (IsSettlementUniqueViolation(ex))
+            {
+                result.SkippedCount++;
+            }
+            catch (InvalidOperationException ex)
+            {
+                result.FailedCount++;
+                result.Errors.Add(new SettlementGenerationErrorDto
+                {
+                    FarmerId = farmer.Id,
+                    FarmerName = farmer.Name,
+                    Message = ex.Message
+                });
+            }
+            catch (Exception ex)
+                when (IsSerializationFailure(ex))
+            {
+                result.FailedCount++;
+                result.Errors.Add(new SettlementGenerationErrorDto
+                {
+                    FarmerId = farmer.Id,
+                    FarmerName = farmer.Name,
+                    Message =
+                        "Concurrent financial update. Please retry."
+                });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                result.FailedCount++;
+                result.Errors.Add(new SettlementGenerationErrorDto
+                {
+                    FarmerId = farmer.Id,
+                    FarmerName = farmer.Name,
+                    Message =
+                        "Farmer is no longer assigned to your account."
+                });
+            }
+            finally
+            {
+                _db.ChangeTracker.Clear();
+            }
+        }
+
+        return result;
     }
 }

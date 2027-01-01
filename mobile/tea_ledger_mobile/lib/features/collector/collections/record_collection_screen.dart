@@ -16,6 +16,8 @@ import '../dashboard/collector_today_provider.dart';
 
 import 'collection_weight_input.dart';
 import 'record_collection_repository.dart';
+import 'collection_review_provider.dart';
+import 'verify_collection_screen.dart';
 
 class RecordCollectionScreen extends ConsumerStatefulWidget {
   const RecordCollectionScreen({super.key, required this.request});
@@ -47,6 +49,9 @@ class _RecordCollectionScreenState
   bool _saving = false;
   bool _saved = false;
   bool _loadingSavedOperation = true;
+  bool _isVerifying = false;
+  CollectionWeightInput? _reviewWeights;
+  DateTime? _reviewDate;
   PendingCollectionOperation? _savedOperation;
 
   String? _error;
@@ -67,6 +72,9 @@ class _RecordCollectionScreenState
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(collectionReviewProvider.notifier).state = false;
+    });
 
     _collectionId = request.collectionId;
     final apiClient = ref.read(apiClientProvider);
@@ -218,21 +226,38 @@ class _RecordCollectionScreenState
     });
   }
 
-  Future<void> _saveCollection() async {
-    if (_saving || _saved) return;
-
-    if (!_formKey.currentState!.validate()) return;
-
+  void _reviewCollection() {
+    if (_saving || _saved || _loadingSavedOperation || _isVerifying) return;
+    if (_formKey.currentState?.validate() != true) return;
     final weights = _weights;
     final validationError = weights.validate();
-
     if (validationError != null) {
       setState(() => _error = validationError);
       return;
     }
+    FocusScope.of(context).unfocus();
+    setState(() { _reviewWeights = weights; _reviewDate = _date; _isVerifying = true; _error = null; });
+    ref.read(collectionReviewProvider.notifier).state = true;
+  }
+
+  void _editWeights() {
+    if (_saving || _saved) return;
+    setState(() { _isVerifying = false; _reviewWeights = null; _reviewDate = null; _error = null; });
+    ref.read(collectionReviewProvider.notifier).state = false;
+  }
+
+  Future<void> _saveCollection() async {
+    if (_saving || _saved || _loadingSavedOperation || !_isVerifying) return;
+    final weights = _reviewWeights;
+    final collectedAt = _reviewDate;
+    if (weights == null || collectedAt == null) { setState(() => _error = 'Review the collection before saving.'); return; }
+    final validationError = weights.validate();
+    if (validationError != null) { setState(() => _error = validationError); return; }
 
     final apiClient = ref.read(apiClientProvider);
-    final collectorUserId = ref.read(authControllerProvider).user!.userId;
+    final user = ref.read(authControllerProvider).user;
+    if (user == null) { setState(() => _error = 'Your session has expired. Please log in again.'); return; }
+    final collectorUserId = user.userId;
     final repository = RecordCollectionRepository(apiClient, collectorUserId);
 
     setState(() {
@@ -244,7 +269,7 @@ class _RecordCollectionScreenState
       await _syncQueue.enqueue(
         collectorUserId: collectorUserId,
         requestId: request.id,
-        collectedAt: _date,
+        collectedAt: collectedAt,
         grossWeight: weights.grossWeight,
         waterReduction: weights.waterReduction,
         bagWeight: weights.bagWeight,
@@ -253,29 +278,9 @@ class _RecordCollectionScreenState
             request.status == CollectionRequestStatus.pending,
       );
       final connectivity = await Connectivity().checkConnectivity();
-      final sync = connectivity.any((state) => state != ConnectivityResult.none)
-          ? await _syncService.syncPending()
-          : OfflineSyncResult(
-              synced: 0,
-              pending: (await _syncQueue.pending(collectorUserId)).length,
-            );
+      if (connectivity.any((state) => state != ConnectivityResult.none)) await _syncService.syncPending();
 
       if (!mounted) return;
-
-      if (sync.pending > 0) {
-        setState(() {
-          _saved = true;
-          _error = null;
-        });
-        ref.invalidate(collectorTodayProvider);
-        showTeaLedgerMessage(
-          context,
-          'Measurements saved on this device. Sync will retry when online.',
-          type: TeaLedgerMessageType.info,
-        );
-        Navigator.of(context).pop(true);
-        return;
-      }
 
       setState(() => _saved = true);
 
@@ -287,7 +292,7 @@ class _RecordCollectionScreenState
         type: TeaLedgerMessageType.success,
       );
 
-      Navigator.of(context).pop(true);
+      _finishCollection();
     } catch (error) {
       if (!mounted) return;
 
@@ -301,6 +306,13 @@ class _RecordCollectionScreenState
     }
   }
 
+  void _finishCollection() {
+    if (!mounted) return;
+    setState(() { _isVerifying = false; _reviewWeights = null; _reviewDate = null; _saving = false; });
+    ref.read(collectionReviewProvider.notifier).state = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Navigator.of(context).pop(true); });
+  }
+
   BoxDecoration _cardDecoration({Color color = Colors.white}) {
     return BoxDecoration(
       color: color,
@@ -311,6 +323,9 @@ class _RecordCollectionScreenState
 
   @override
   Widget build(BuildContext context) {
+    if (_isVerifying && _reviewWeights != null && _reviewDate != null) {
+      return PopScope(canPop: false, onPopInvokedWithResult: (didPop, result) { if (!didPop && !_saving) _editWeights(); }, child: VerifyCollectionScreen(request: request, weights: _reviewWeights!, collectedAt: _reviewDate!, isSaving: _saving, errorMessage: _error, onConfirm: _saveCollection, onEdit: _editWeights));
+    }
     return Material(
       color: background,
       child: Form(
@@ -714,7 +729,7 @@ class _RecordCollectionScreenState
       child: ElevatedButton(
         onPressed: _loadingSavedOperation || _saving || _saved
             ? null
-            : _saveCollection,
+            : _reviewCollection,
         style: ElevatedButton.styleFrom(
           backgroundColor: navy,
           foregroundColor: Colors.white,
@@ -723,16 +738,7 @@ class _RecordCollectionScreenState
             borderRadius: BorderRadius.circular(10),
           ),
         ),
-        child: _saving
-            ? const SizedBox(
-                height: 22,
-                width: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : const Row(
+        child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.check, size: 19),
@@ -740,7 +746,7 @@ class _RecordCollectionScreenState
                   SizedBox(width: 8),
 
                   Text(
-                    'Save and update passbook',
+                    'Review collection',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                 ],

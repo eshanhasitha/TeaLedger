@@ -245,6 +245,9 @@ namespace TeaLedger.API.Migrations
                     b.Property<Guid>("FarmerId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -255,6 +258,10 @@ namespace TeaLedger.API.Migrations
                     b.Property<decimal>("Quantity")
                         .HasPrecision(12, 3)
                         .HasColumnType("numeric(12,3)");
+
+                    b.Property<string>("RequestHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("Unit")
                         .IsRequired()
@@ -270,6 +277,10 @@ namespace TeaLedger.API.Migrations
                     b.HasIndex("OccurredAt");
 
                     b.HasIndex("Category", "OccurredAt");
+
+                    b.HasIndex("CollectorId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
 
                     b.HasIndex("CollectorId", "OccurredAt");
 

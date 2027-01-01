@@ -34,6 +34,10 @@ public sealed class Deduction
 
     public Guid CreatedByUserId { get; set; }
 
+    public Guid? IdempotencyKey { get; set; }
+
+    public string? RequestHash { get; set; }
+
     public string? Notes { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

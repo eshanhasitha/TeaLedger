@@ -38,16 +38,20 @@ public sealed class DeductionsController : ControllerBase
     public async Task<IActionResult> Create(
         Guid farmerId,
         [FromBody] CreateDeductionDto input,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
         CancellationToken ct)
     {
+        if (!Guid.TryParse(idempotencyKey, out var requestKey) ||
+            requestKey == Guid.Empty)
+            return BadRequest(new { message = "A valid Idempotency-Key header is required." });
+
+        HttpContext.Items.Remove("IdempotencyReplay");
         try
         {
             var result = await _service.CreateAsync(
-                CurrentUserId(), farmerId, input, ct);
+                CurrentUserId(), farmerId, input, requestKey, ct);
 
-            return StatusCode(
-                StatusCodes.Status201Created,
-                result);
+            return StatusCode(result.IsReplay ? StatusCodes.Status200OK : StatusCodes.Status201Created, result.Deduction);
         }
         catch (ArgumentException ex)
         {
@@ -55,6 +59,19 @@ public sealed class DeductionsController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
+            if (ex.Message.StartsWith("SETTLEMENT_PERIOD_LOCKED:", StringComparison.Ordinal))
+            {
+                var parts = ex.Message.Split(':');
+                return Conflict(new
+                {
+                    code = "SETTLEMENT_PERIOD_LOCKED",
+                    message = "Deductions cannot be added to a finalized or paid settlement period.",
+                    year = int.Parse(parts[1]),
+                    month = int.Parse(parts[2])
+                });
+            }
+            if (ex.Message.StartsWith("IDEMPOTENCY_KEY_REUSED:", StringComparison.Ordinal))
+                return Conflict(new { code = "IDEMPOTENCY_KEY_REUSED", message = "This key was already used with a different request." });
             return Conflict(new { message = ex.Message });
         }
         catch (UnauthorizedAccessException)

@@ -46,11 +46,11 @@ export const RecentCollectionsTable: React.FC<RecentCollectionsTableProps> = ({
 
   return (
     <div className="self-stretch flex flex-col justify-start items-start gap-3">
-      <h2 className="text-[#17201B] text-base font-bold">
+      <h2 className="font-display text-[#17201B] text-lg font-bold">
         Recent collections
       </h2>
 
-      <div className="self-stretch bg-white rounded-xl border border-[#DCE2DC] flex flex-col overflow-hidden">
+      <div className="tl-card self-stretch flex flex-col overflow-hidden">
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[760px] text-left border-collapse">
             <thead>
@@ -99,8 +99,8 @@ export const RecentCollectionsTable: React.FC<RecentCollectionsTableProps> = ({
               type="button"
               onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
               disabled={currentPage <= 1}
-              className={`px-3.5 py-1.5 rounded-lg border border-[#DCE2DC] text-[#17201B] text-xs font-semibold transition-colors ${
-                currentPage <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:bg-[#F4F6F3] cursor-pointer'
+              className={`btn-secondary px-3.5 py-1.5 text-xs font-semibold ${
+                currentPage <= 1 ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
               }`}
             >
               Previous
@@ -109,8 +109,8 @@ export const RecentCollectionsTable: React.FC<RecentCollectionsTableProps> = ({
               type="button"
               onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
               disabled={currentPage >= totalPages}
-              className={`px-3.5 py-1.5 rounded-lg border border-[#DCE2DC] text-[#17201B] text-xs font-semibold transition-colors ${
-                currentPage >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:bg-[#F4F6F3] cursor-pointer'
+              className={`btn-secondary px-3.5 py-1.5 text-xs font-semibold ${
+                currentPage >= totalPages ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
               }`}
             >
               Next

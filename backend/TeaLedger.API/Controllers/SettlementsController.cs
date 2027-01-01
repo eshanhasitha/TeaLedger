@@ -211,15 +211,92 @@ public sealed class SettlementsController : ControllerBase
     [HttpGet("collector")]
     [Authorize(Policy = AuthorizationPolicies.CollectorOnly)]
     public async Task<IActionResult> CollectorList(
+        [FromQuery] int? year,
+        [FromQuery] int? month,
         CancellationToken ct)
     {
         try
         {
+            if (year.HasValue != month.HasValue)
+            {
+                return BadRequest(new
+                {
+                    message =
+                        "Year and month must be supplied together."
+                });
+            }
+
+            if (year.HasValue && month.HasValue)
+            {
+                var monthlyResult =
+                    await _service.GetCollectorMonthlySettlementsAsync(
+                        GetCurrentUserId(),
+                        year.Value,
+                        month.Value,
+                        ct);
+
+                return Ok(monthlyResult);
+            }
+
             var result =
                 await _service.GetCollectorSettlementsAsync(
                     GetCurrentUserId(), ct);
 
             return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+    }
+
+    [HttpGet("collector/{settlementId:guid}")]
+    [Authorize(Policy = AuthorizationPolicies.CollectorOnly)]
+    public async Task<IActionResult> CollectorDetails(
+        Guid settlementId,
+        CancellationToken ct)
+    {
+        try
+        {
+            var result = await _service.GetCollectorSettlementAsync(
+                GetCurrentUserId(), settlementId, ct);
+
+            return Ok(result);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { message = "Settlement not found." });
+        }
+    }
+
+    [HttpPost("collector/generate")]
+    [Authorize(Policy = AuthorizationPolicies.CollectorOnly)]
+    public async Task<IActionResult> GenerateCollectorSettlements(
+        [FromBody] GenerateCollectorSettlementsDto input,
+        CancellationToken ct)
+    {
+        try
+        {
+            var result = await _service.GenerateCollectorSettlementsAsync(
+                GetCurrentUserId(), input, ct);
+
+            return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
         }
         catch (UnauthorizedAccessException)
         {
