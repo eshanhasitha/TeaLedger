@@ -35,9 +35,7 @@ class _RecordInstallmentScreenState
 
   String? _error;
 
-  // Only direct cash repayments are recorded here. TeaProceeds repayments
-  // come from the settlement workflow, so they are never entered by hand.
-  final String _paymentMethod = 'Cash';
+  String _paymentMethod = 'Cash';
 
   double get _remainingBalance {
     final amount = double.tryParse(_amountController.text.trim());
@@ -105,7 +103,8 @@ class _RecordInstallmentScreenState
       context: context,
       title: 'Confirm installment',
       message:
-          'Record a cash repayment of ${financeMoney(amount)} for '
+          'Record a ${_paymentMethod == 'Cash' ? 'direct payment' : 'repayment from monthly tea earnings'} '
+          'of ${financeMoney(amount)} for '
           '${widget.loan.farmerName}?',
     );
 
@@ -157,7 +156,9 @@ class _RecordInstallmentScreenState
 
       showTeaLedgerMessage(
         context,
-        'Installment recorded successfully.',
+        _paymentMethod == 'TeaProceeds'
+            ? 'Installment is waiting for the monthly settlement. The loan balance updates when the settlement is generated.'
+            : 'Installment recorded successfully.',
         type: TeaLedgerMessageType.success,
       );
 
@@ -305,21 +306,27 @@ class _RecordInstallmentScreenState
 
                 const SizedBox(height: 6),
 
-                InputDecorator(
-                  decoration: financeInputDecoration(hint: ''),
-
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.payments_outlined,
-                        color: financeNavy,
-                        size: 20,
+                DropdownButtonHideUnderline(
+                  child: DropdownButtonFormField<String>(
+                    value: _paymentMethod,
+                    decoration: financeInputDecoration(hint: ''),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'Cash',
+                        child: Text('Pay directly'),
                       ),
-
-                      SizedBox(width: 10),
-
-                      Text('Cash · Paid directly'),
+                      DropdownMenuItem(
+                        value: 'TeaProceeds',
+                        child: Text('Pay from monthly tea earnings'),
+                      ),
                     ],
+                    onChanged: _saving || _requiresReview
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() => _paymentMethod = value);
+                            }
+                          },
                   ),
                 ),
 
@@ -332,6 +339,14 @@ class _RecordInstallmentScreenState
 
                   onPressed: _saving || _requiresReview ? null : _pickDate,
                 ),
+
+                if (_paymentMethod == 'TeaProceeds') ...[
+                  const SizedBox(height: 6),
+                  const Text(
+                    'This date determines which monthly tea settlement includes the installment.',
+                    style: TextStyle(fontSize: 11, color: financeSecondary),
+                  ),
+                ],
 
                 const SizedBox(height: 14),
 
