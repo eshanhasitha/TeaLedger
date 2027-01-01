@@ -12,6 +12,8 @@ class OfflineSyncResult {
 }
 
 class SyncService {
+  static final Set<String> _activeCollectors = <String>{};
+
   SyncService({
     required this.dio,
     required this.collectorUserId,
@@ -23,60 +25,65 @@ class SyncService {
   final SyncQueue _queue;
 
   Future<OfflineSyncResult> syncPending() async {
-    var synced = 0;
-    final operations = await _queue.pending(collectorUserId);
-    for (final operation in operations) {
-      try {
-        if (operation.requestNeedsAcceptance) {
-          await _acceptRequest(operation.requestId);
-        }
-        final response = await dio.post(
-          ApiEndpoints.syncOfflineCollections,
-          data: {
-            'collections': [operation.toCreateSyncJson()],
-          },
-        );
-        final body = response.data;
-        final results = body is Map ? body['results'] : null;
-        if (results is! List || results.isEmpty || results.first is! Map) {
-          throw const FormatException('Invalid collection sync response.');
-        }
-        final result = Map<String, dynamic>.from(results.first as Map);
-        final collectionId = result['collectionId']?.toString();
-        if (result['status'] != 'Synced' || collectionId == null) {
-          throw StateError(
-            result['message']?.toString() ?? 'Collection sync was rejected.',
-          );
-        }
-
-        try {
-          await dio.post(
-            ApiEndpoints.verifyCollectionWeight(collectionId),
-            data: operation.toWeightJson(),
-          );
-        } on DioException catch (error) {
-          if (error.response?.statusCode != 409) rethrow;
-          final body = error.response?.data;
-          final message = body is Map ? body['message']?.toString() : null;
-          final normalized = message?.toLowerCase() ?? '';
-          if (!normalized.contains('already been verified') &&
-              !normalized.contains(
-                'only pending collections can be verified',
-              )) {
-            rethrow;
-          }
-        }
-
-        await _queue.markSynced(operation.clientOperationId);
-        synced++;
-      } catch (error) {
-        await _queue.failed(operation.clientOperationId, _describeError(error));
-      }
+    if (!_activeCollectors.add(collectorUserId)) {
+      return OfflineSyncResult(
+        synced: 0,
+        pending: (await _queue.pending(collectorUserId)).length,
+      );
     }
-    return OfflineSyncResult(
-      synced: synced,
-      pending: (await _queue.pending(collectorUserId)).length,
-    );
+
+    var synced = 0;
+    try {
+      final operations = await _queue.pending(collectorUserId);
+      for (final operation in operations) {
+        try {
+          if (operation.requestNeedsAcceptance) {
+            await _acceptRequest(operation.requestId);
+          }
+          final response = await dio.post(
+            ApiEndpoints.syncOfflineCollections,
+            data: {
+              'collections': [operation.toCreateSyncJson()],
+            },
+          );
+          final body = response.data;
+          final results = body is Map ? body['results'] : null;
+          if (results is! List || results.isEmpty || results.first is! Map) {
+            throw const FormatException('Invalid collection sync response.');
+          }
+          final result = Map<String, dynamic>.from(results.first as Map);
+          if (result['clientOperationId']?.toString() !=
+              operation.clientOperationId) {
+            throw const FormatException(
+              'The server response did not match the saved operation ID.',
+            );
+          }
+
+          final collectionId = result['collectionId']?.toString();
+          if (result['status'] != 'Synced' || collectionId == null) {
+            throw StateError(
+              result['message']?.toString() ?? 'Collection sync was rejected.',
+            );
+          }
+
+          // Sync returns Synced only after the server has verified the exact
+          // submitted measurements and saved the passbook and ledger entries.
+          await _queue.markSynced(operation.clientOperationId);
+          synced++;
+        } catch (error) {
+          await _queue.failed(
+            operation.clientOperationId,
+            _describeError(error),
+          );
+        }
+      }
+      return OfflineSyncResult(
+        synced: synced,
+        pending: (await _queue.pending(collectorUserId)).length,
+      );
+    } finally {
+      _activeCollectors.remove(collectorUserId);
+    }
   }
 
   Future<List<PendingCollectionOperation>> pending() =>

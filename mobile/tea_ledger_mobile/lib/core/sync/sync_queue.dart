@@ -39,7 +39,8 @@ class SyncQueue {
     );
     if (existing.isNotEmpty) {
       final operation = PendingCollectionOperation.fromRow(existing.single);
-      if (operation.grossWeight != grossWeight ||
+      if (!operation.collectedAt.isAtSameMomentAs(collectedAt.toUtc()) ||
+          operation.grossWeight != grossWeight ||
           operation.waterReduction != waterReduction ||
           operation.bagWeight != bagWeight ||
           operation.otherReduction != otherReduction ||
