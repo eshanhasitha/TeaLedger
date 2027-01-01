@@ -62,6 +62,18 @@ class _RecordCollectionScreenState
   DateTime? _reviewDate;
   PendingCollectionOperation? _savedOperation;
 
+  bool _showRecorded = false;
+
+  bool _serverVerified = false;
+
+  bool _loadingNextRequest = false;
+
+  double? _recordedNetWeight;
+
+  DateTime? _recordedAt;
+
+  String? _recordedSyncError;
+
   String? _error;
   String? _collectionId;
   late final SyncQueue _syncQueue;
