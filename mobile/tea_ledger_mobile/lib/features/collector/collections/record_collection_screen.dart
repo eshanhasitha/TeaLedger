@@ -496,18 +496,37 @@ class _RecordCollectionScreenState
     }
   }
 
-  void _finishCollection() {
+  void _openRecordedScreen({
+    required bool verified,
+    required double netWeight,
+    required DateTime recordedAt,
+    String? syncError,
+  }) {
     if (!mounted) return;
+
     setState(() {
+      _showRecorded = true;
+
+      _serverVerified = verified;
+
+      _recordedNetWeight = netWeight;
+
+      _recordedAt = recordedAt;
+
+      _recordedSyncError = syncError;
+
+      _saved = true;
+
       _isVerifying = false;
+
       _reviewWeights = null;
+
       _reviewDate = null;
+
       _saving = false;
     });
+
     ref.read(collectionReviewProvider.notifier).state = false;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Navigator.of(context).pop(true);
-    });
   }
 
   BoxDecoration _cardDecoration({Color color = Colors.white}) {
