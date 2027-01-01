@@ -34,6 +34,8 @@ public sealed class LoanRepaymentDto
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public LoanRepaymentMethod PaymentMethod { get; set; }
 
+    public bool IsAppliedToSettlement { get; set; }
+
     public DateTime PaidAt { get; set; }
 
     public Guid RecordedByUserId { get; set; }

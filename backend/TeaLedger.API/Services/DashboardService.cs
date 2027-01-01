@@ -226,7 +226,9 @@ public sealed class DashboardService
             .Select(x => new
             {
                 x.PrincipalAmount,
-                Repaid = x.Repayments.Sum(r => (decimal?)r.Amount) ?? 0m
+                Repaid = x.Repayments
+                    .Where(r => r.IsAppliedToSettlement)
+                    .Sum(r => (decimal?)r.Amount) ?? 0m
             })
             .ToListAsync(ct);
 

@@ -17,6 +17,10 @@ public sealed class LoanRepayment
     public LoanRepaymentMethod PaymentMethod { get; set; } =
         LoanRepaymentMethod.Cash;
 
+    // Tea proceeds are only repaid after the corresponding settlement has
+    // enough net earnings. Cash repayments are applied immediately.
+    public bool IsAppliedToSettlement { get; set; } = true;
+
     public DateTime PaidAt { get; set; } = DateTime.UtcNow;
 
     public Guid RecordedByUserId { get; set; }

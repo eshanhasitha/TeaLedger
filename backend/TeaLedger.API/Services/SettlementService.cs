@@ -310,13 +310,6 @@ public sealed class SettlementService : ISettlementService
                 x.PaymentMethod == LoanRepaymentMethod.TeaProceeds)
             .Sum(x => x.Amount);
 
-        var availableForLoanRepayment =
-            grossIncome - materialDeductions - loanRepayments;
-
-        if (input.LoanRepaymentAmount > availableForLoanRepayment)
-            throw new InvalidOperationException(
-                "Loan repayment cannot exceed the remaining tea settlement amount.");
-
         var activeLoans = await _db.Loans
             .Include(x => x.Repayments)
             .Where(x =>
@@ -326,12 +319,35 @@ public sealed class SettlementService : ISettlementService
             .ThenBy(x => x.Id)
             .ToListAsync(ct);
 
+        var pendingTeaRepayments = activeLoans
+            .SelectMany(x => x.Repayments)
+            .Where(x =>
+                x.PaymentMethod == LoanRepaymentMethod.TeaProceeds &&
+                !x.IsAppliedToSettlement &&
+                x.PaidAt >= start &&
+                x.PaidAt < end)
+            .OrderBy(x => x.PaidAt)
+            .ThenBy(x => x.Id)
+            .ToList();
+        var pendingTeaRepaymentAmount =
+            pendingTeaRepayments.Sum(x => x.Amount);
+        var requestedTeaRepaymentAmount =
+            pendingTeaRepaymentAmount + input.LoanRepaymentAmount;
+        var availableForLoanRepayment =
+            grossIncome - materialDeductions - loanRepayments;
+
+        if (requestedTeaRepaymentAmount > availableForLoanRepayment)
+            throw new InvalidOperationException(
+                $"The month's tea earnings cannot cover the pending loan installment(s) and requested repayment. Available after deductions: {availableForLoanRepayment:N2}; required: {requestedTeaRepaymentAmount:N2}.");
+
         var outstandingLoanBalance = activeLoans.Sum(loan =>
             LoanService.CalculateOutstandingBalance(
                 loan.PrincipalAmount,
-                loan.Repayments.Sum(repayment => repayment.Amount)));
+                loan.Repayments
+                    .Where(repayment => repayment.IsAppliedToSettlement)
+                    .Sum(repayment => repayment.Amount)));
 
-        if (input.LoanRepaymentAmount > outstandingLoanBalance)
+        if (requestedTeaRepaymentAmount > outstandingLoanBalance)
             throw new InvalidOperationException(
                 "Loan repayment cannot exceed the farmer's outstanding loan balance.");
 
@@ -341,6 +357,33 @@ public sealed class SettlementService : ISettlementService
         var newRepayments = new List<LoanRepayment>();
         var newRepaymentEntries = new List<FinancialLedgerEntry>();
 
+        foreach (var repayment in pendingTeaRepayments)
+        {
+            repayment.IsAppliedToSettlement = true;
+            newRepaymentEntries.Add(new FinancialLedgerEntry
+            {
+                Id = Guid.NewGuid(),
+                FarmerId = farmer.Id,
+                LoanRepaymentId = repayment.Id,
+                TransactionType = FinancialTransactionType.LoanRepayment,
+                Direction = FinancialDirection.Debit,
+                Amount = repayment.Amount,
+                Description = "Loan installment withheld from tea settlement",
+                Reference = repayment.Id.ToString(),
+                OccurredAt = repayment.PaidAt,
+                CreatedAt = now
+            });
+            var loan = activeLoans.Single(x => x.Id == repayment.LoanId);
+            var loanOutstanding = LoanService.CalculateOutstandingBalance(
+                loan.PrincipalAmount,
+                loan.Repayments
+                    .Where(x => x.IsAppliedToSettlement)
+                    .Sum(x => x.Amount));
+            if (loanOutstanding == 0)
+                loan.Status = LoanStatus.Closed;
+            loan.UpdatedAt = now;
+        }
+
         foreach (var loan in activeLoans)
         {
             if (remainingRepayment == 0)
@@ -348,7 +391,9 @@ public sealed class SettlementService : ISettlementService
 
             var loanOutstanding = LoanService.CalculateOutstandingBalance(
                 loan.PrincipalAmount,
-                loan.Repayments.Sum(repayment => repayment.Amount));
+                loan.Repayments
+                    .Where(repayment => repayment.IsAppliedToSettlement)
+                    .Sum(repayment => repayment.Amount));
 
             if (loanOutstanding == 0)
                 continue;
@@ -360,6 +405,7 @@ public sealed class SettlementService : ISettlementService
                 LoanId = loan.Id,
                 Amount = amount,
                 PaymentMethod = LoanRepaymentMethod.TeaProceeds,
+                IsAppliedToSettlement = true,
                 PaidAt = repaymentOccurredAt,
                 RecordedByUserId = adminUserId,
                 Reference = $"Settlement {input.Year}-{input.Month:D2}",
@@ -392,8 +438,8 @@ public sealed class SettlementService : ISettlementService
             }
         }
 
-        loanRepayments += input.LoanRepaymentAmount;
-        outstandingLoanBalance -= input.LoanRepaymentAmount;
+        loanRepayments += requestedTeaRepaymentAmount;
+        outstandingLoanBalance -= requestedTeaRepaymentAmount;
 
         var totalTeaQuantityKg = await _db.Collections
             .Where(x =>

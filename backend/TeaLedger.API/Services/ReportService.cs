@@ -270,7 +270,9 @@ public sealed class ReportService
                 x.PrincipalAmount,
                 x.Status,
                 x.IssuedAt,
-                RepaidAmount = x.Repayments.Sum(r => (decimal?)r.Amount) ?? 0m
+                RepaidAmount = x.Repayments
+                    .Where(r => r.IsAppliedToSettlement)
+                    .Sum(r => (decimal?)r.Amount) ?? 0m
             })
             .ToListAsync(ct);
 
@@ -417,7 +419,9 @@ public sealed class ReportService
                 x.FarmerId,
                 FarmerName = x.Farmer.User.FullName,
                 x.PrincipalAmount,
-                RepaidAmount = x.Repayments.Sum(r => (decimal?)r.Amount) ?? 0m
+                RepaidAmount = x.Repayments
+                    .Where(r => r.IsAppliedToSettlement)
+                    .Sum(r => (decimal?)r.Amount) ?? 0m
             })
             .ToListAsync(ct);
 
