@@ -615,6 +615,16 @@ class _RecordCollectionScreenState
     }
   }
 
+  void _backToTodayList() {
+    if (!mounted) return;
+
+    ref.invalidate(collectorTodayProvider);
+
+    ref.read(collectionReviewProvider.notifier).state = false;
+
+    context.go('/collector');
+  }
+
   BoxDecoration _cardDecoration({Color color = Colors.white}) {
     return BoxDecoration(
       color: color,
