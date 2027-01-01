@@ -635,6 +635,64 @@ class _RecordCollectionScreenState
 
   @override
   Widget build(BuildContext context) {
+    @override
+Widget build(BuildContext context) {
+  if (_showRecorded &&
+      _recordedNetWeight != null &&
+      _recordedAt != null) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && !_loadingNextRequest) {
+          _backToTodayList();
+        }
+      },
+      child: CollectionRecordedScreen(
+        farmerName: request.farmerName,
+
+        netWeight: _recordedNetWeight!,
+
+        recordedAt: _recordedAt!,
+
+        isVerified: _serverVerified,
+
+        isLoading: _loadingNextRequest,
+
+        syncError: _recordedSyncError,
+
+        onNextRequest: _openNextRequest,
+
+        onBackToToday: _backToTodayList,
+      ),
+    );
+  }
+
+  // KEEP your existing Verify Collection condition.
+
+  if (_isVerifying &&
+      _reviewWeights != null &&
+      _reviewDate != null) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && !_saving) {
+          _editWeights();
+        }
+      },
+      child: VerifyCollectionScreen(
+        request: request,
+        weights: _reviewWeights!,
+        collectedAt: _reviewDate!,
+        isSaving: _saving,
+        errorMessage: _error,
+        onConfirm: _saveCollection,
+        onEdit: _editWeights,
+      ),
+    );
+  }
+
+  // KEEP the remaining existing Material,
+  // Form and ListView implementation.
     if (_isVerifying && _reviewWeights != null && _reviewDate != null) {
       return PopScope(
         canPop: false,
