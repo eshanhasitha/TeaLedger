@@ -159,17 +159,59 @@ class _RecordCollectionScreenState
     });
   }
 
-  Future<void> _syncPendingInBackground() async {
-    try {
-      await _syncService.syncPending();
-      if (mounted) {
-        await _loadSavedOperation();
-        ref.invalidate(collectorTodayProvider);
-      }
-    } catch (_) {
-      // Queue entries remain persisted and are retried on the next sync attempt.
+ Future<void> _syncPendingInBackground() async {
+  if (_saving) return;
+
+  try {
+    await _syncService.syncPending();
+
+    if (!mounted) return;
+
+    await _loadSavedOperation();
+
+    if (!mounted) return;
+
+    ref.invalidate(collectorTodayProvider);
+
+    if (!_showRecorded || _serverVerified) {
+      return;
     }
+
+    final operation = _savedOperation;
+
+    if (operation == null ||
+        operation.status != 'synced') {
+      return;
+    }
+
+    final expectedWeight = _recordedNetWeight;
+
+    if (expectedWeight == null) return;
+
+    final serverRecord = await _getServerRecordedRequest(
+      expectedWeight: expectedWeight,
+    );
+
+    if (!mounted || serverRecord == null) return;
+
+    setState(() {
+      _serverVerified = true;
+
+      _recordedNetWeight =
+          serverRecord.finalWeightKg ??
+          _recordedNetWeight;
+
+      _recordedAt =
+          serverRecord.collectedAt ??
+          _recordedAt;
+
+      _recordedSyncError = null;
+    });
+  } catch (_) {
+    // Keep the locally saved state until
+    // server confirmation becomes available.
   }
+}
 
   Future<void> _retrySavedOperation() async {
     Future<CollectionRequest?> _getServerRecordedRequest({
