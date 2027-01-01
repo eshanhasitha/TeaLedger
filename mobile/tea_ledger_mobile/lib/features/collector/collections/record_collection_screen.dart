@@ -19,6 +19,14 @@ import 'record_collection_repository.dart';
 import 'collection_review_provider.dart';
 import 'verify_collection_screen.dart';
 
+import 'package:go_router/go_router.dart';
+
+import '../../../core/api/api_endpoints.dart';
+
+import '../collection_requests/collection_request_repository.dart';
+
+import 'collection_recorded_screen.dart';
+
 class RecordCollectionScreen extends ConsumerStatefulWidget {
   const RecordCollectionScreen({super.key, required this.request});
 
