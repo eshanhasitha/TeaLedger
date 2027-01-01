@@ -29,6 +29,10 @@ public sealed class LoanRepaymentConfiguration
             .HasSentinel(LoanRepaymentMethod.Cash)
             .IsRequired();
 
+        entity.Property(x => x.IsAppliedToSettlement)
+            .HasDefaultValue(true)
+            .IsRequired();
+
         entity.Property(x => x.Reference)
             .HasMaxLength(100);
 

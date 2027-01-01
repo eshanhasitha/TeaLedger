@@ -96,7 +96,9 @@ public sealed class LoanService : ILoanService
             .OrderBy(x => x.PaidAt)
             .ToList();
 
-        var totalRepaid = repayments.Sum(x => x.Amount);
+        var totalRepaid = repayments
+            .Where(x => x.IsAppliedToSettlement)
+            .Sum(x => x.Amount);
 
         return new LoanDto
         {
@@ -120,6 +122,7 @@ public sealed class LoanService : ILoanService
                 LoanId = x.LoanId,
                 Amount = x.Amount,
                 PaymentMethod = x.PaymentMethod,
+                IsAppliedToSettlement = x.IsAppliedToSettlement,
                 PaidAt = x.PaidAt,
                 RecordedByUserId = x.RecordedByUserId,
                 Reference = x.Reference,
@@ -269,12 +272,21 @@ public sealed class LoanService : ILoanService
             throw new InvalidOperationException(
                 "Repayments can only be recorded for active loans.");
 
-        var totalRepaid = loan.Repayments.Sum(x => x.Amount);
+        var totalRepaid = loan.Repayments
+            .Where(x => x.IsAppliedToSettlement)
+            .Sum(x => x.Amount);
         var outstanding = CalculateOutstandingBalance(
             loan.PrincipalAmount,
             totalRepaid);
 
-        ValidateRepaymentAmount(amount, outstanding);
+        var pendingTeaRepaymentAmount = loan.Repayments
+            .Where(x =>
+                x.PaymentMethod == LoanRepaymentMethod.TeaProceeds &&
+                !x.IsAppliedToSettlement)
+            .Sum(x => x.Amount);
+        ValidateRepaymentAmount(
+            amount,
+            outstanding - pendingTeaRepaymentAmount);
 
         var now = DateTime.UtcNow;
         var paidAt = input.PaidAt?.ToUniversalTime() ?? now;
@@ -293,6 +305,8 @@ public sealed class LoanService : ILoanService
             LoanId = loan.Id,
             Amount = amount,
             PaymentMethod = input.PaymentMethod,
+            IsAppliedToSettlement =
+                input.PaymentMethod == LoanRepaymentMethod.Cash,
             PaidAt = paidAt,
             RecordedByUserId = collectorUserId,
             Reference = string.IsNullOrWhiteSpace(input.Reference)
@@ -314,13 +328,17 @@ public sealed class LoanService : ILoanService
                 FinancialTransactionType.LoanRepayment,
             Direction = FinancialDirection.Debit,
             Amount = amount,
-            Description = "Loan repayment recorded",
+            Description = input.PaymentMethod == LoanRepaymentMethod.Cash
+                ? "Loan repayment recorded"
+                : "Loan installment pending monthly tea settlement",
             Reference = repayment.Id.ToString(),
             OccurredAt = paidAt,
             CreatedAt = now
         };
 
-        var newOutstanding = outstanding - amount;
+        var newOutstanding = input.PaymentMethod == LoanRepaymentMethod.Cash
+            ? outstanding - amount
+            : outstanding;
 
         if (newOutstanding == 0)
             loan.Status = LoanStatus.Closed;
@@ -331,19 +349,23 @@ public sealed class LoanService : ILoanService
         {
             Id = Guid.NewGuid(),
             ActorUserId = collectorUserId,
-            Action = "LoanRepaymentRecorded",
+            Action = input.PaymentMethod == LoanRepaymentMethod.Cash
+                ? "LoanRepaymentRecorded"
+                : "LoanRepaymentScheduledFromTeaEarnings",
             EntityType = "LoanRepayment",
             EntityId = repayment.Id,
             Details =
                 $"LoanId={loan.Id}; " +
                 $"FarmerId={loan.FarmerId}; " +
                 $"Amount={amount}; " +
-                $"OutstandingBalance={newOutstanding}",
+                $"OutstandingBalance={newOutstanding}; " +
+                $"AppliedToSettlement={repayment.IsAppliedToSettlement}",
             OccurredAt = now
         };
 
         _db.LoanRepayments.Add(repayment);
-        _db.FinancialLedgerEntries.Add(ledgerEntry);
+        if (input.PaymentMethod == LoanRepaymentMethod.Cash)
+            _db.FinancialLedgerEntries.Add(ledgerEntry);
         _db.ActivityLogs.Add(audit);
 
         await _db.SaveChangesAsync(ct);
@@ -355,6 +377,7 @@ public sealed class LoanService : ILoanService
             LoanId = repayment.LoanId,
             Amount = repayment.Amount,
             PaymentMethod = repayment.PaymentMethod,
+            IsAppliedToSettlement = repayment.IsAppliedToSettlement,
             PaidAt = repayment.PaidAt,
             RecordedByUserId = repayment.RecordedByUserId,
             Reference = repayment.Reference,
