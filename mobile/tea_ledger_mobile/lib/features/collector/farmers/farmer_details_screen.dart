@@ -466,4 +466,53 @@ class _FarmerDetailsScreenState extends ConsumerState<FarmerDetailsScreen> {
       ),
     );
   }
+
+  // ---------------- SUMMARY CARDS ----------------
+
+  Widget _summaryCards(Farmer farmer) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _metricCard(
+            title: 'This month',
+            value: _formatWeight(farmer.monthlyCollectedWeightKg),
+            color: dark,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _metricCard(
+            title: 'Loan balance',
+            value: _formatMoney(farmer.outstandingLoanBalance),
+            color: (farmer.outstandingLoanBalance ?? 0) > 0 ? red : dark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _metricCard({
+    required String title,
+    required String value,
+    required Color color,
+  }) {
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 12, color: secondary)),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
