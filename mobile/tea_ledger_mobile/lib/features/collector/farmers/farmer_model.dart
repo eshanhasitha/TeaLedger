@@ -78,9 +78,7 @@ class Farmer {
       monthlyCollectedWeightKg: _nullableDouble(
         json['monthlyCollectedWeightKg'],
       ),
-      outstandingLoanBalance: _nullableDouble(
-        json['outstandingLoanBalance'],
-      ),
+      outstandingLoanBalance: _nullableDouble(json['outstandingLoanBalance']),
     );
   }
 }
