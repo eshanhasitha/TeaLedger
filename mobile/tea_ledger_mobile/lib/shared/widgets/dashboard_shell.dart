@@ -309,7 +309,21 @@ class CollectorShellScaffold extends ConsumerWidget {
 
         child: Column(
           children: [
-            if (isRequestDetails)
+            if (isFarmerDeduction)
+              _buildPageHeader(
+                context,
+                fullName,
+                title: 'Add Deduction',
+                fallbackRoute: '/collector/farmers',
+              )
+            else if (isFarmerProfile)
+              _buildPageHeader(
+                context,
+                fullName,
+                title: 'Farmer Profile',
+                fallbackRoute: '/collector/farmers',
+              )
+            else if (isRequestDetails)
               _buildPageHeader(
                 context,
                 fullName,
@@ -338,20 +352,6 @@ class CollectorShellScaffold extends ConsumerWidget {
                 fullName,
                 title: 'Monthly Tea Price',
                 fallbackRoute: '/collector/settlement',
-              )
-            else if (isFarmerDeduction)
-              _buildPageHeader(
-                context,
-                fullName,
-                title: 'Add Deduction',
-                fallbackRoute: '/collector/farmers',
-              )
-            else if (isFarmerProfile)
-              _buildPageHeader(
-                context,
-                fullName,
-                title: 'Farmer Profile',
-                fallbackRoute: '/collector/farmers',
               )
             else
               DashboardHeader(
