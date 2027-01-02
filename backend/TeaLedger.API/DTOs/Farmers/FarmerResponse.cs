@@ -22,4 +22,14 @@ public class FarmerResponse
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
+
+    // Farmer profile summary
+
+    public string? CollectionArea { get; set; }
+
+    public string? AssignedCollectorName { get; set; }
+
+    public decimal? MonthlyCollectedWeightKg { get; set; }
+
+    public decimal? OutstandingLoanBalance { get; set; }
 }
