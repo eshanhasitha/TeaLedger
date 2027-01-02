@@ -90,6 +90,148 @@ class _FarmerDetailsScreenState extends ConsumerState<FarmerDetailsScreen> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  // ---------------- RECORD COLLECTION ----------------
+
+  Future<void> _recordCollection(Farmer farmer) async {
+    if (_openingAction || !farmer.isActive) return;
+
+    setState(() => _openingAction = true);
+
+    try {
+      final user = ref.read(authControllerProvider).user;
+
+      if (user == null) {
+        _message('Your session has expired.');
+        return;
+      }
+
+      final apiClient = ref.read(apiClientProvider);
+
+      final repository = CollectionRequestRepository(apiClient, user.userId);
+
+      final requests = await repository.getRequests(todayOnly: true);
+
+      final candidates = requests.where((request) {
+        return request.farmerId == farmer.farmerId &&
+            request.collectionId == null &&
+            (request.status == CollectionRequestStatus.pending ||
+                request.status == CollectionRequestStatus.accepted);
+      }).toList();
+
+      candidates.sort((a, b) => a.requestedAt.compareTo(b.requestedAt));
+
+      final queue = SyncQueue();
+
+      final available = <CollectionRequest>[];
+
+      for (final request in candidates) {
+        final savedOperation = await queue.forRequest(
+          collectorUserId: user.userId,
+          requestId: request.id,
+        );
+
+        if (savedOperation == null) {
+          available.add(request);
+        }
+      }
+
+      if (!mounted) return;
+
+      if (available.isEmpty) {
+        _message(
+          'No eligible collection request is available '
+          'for this farmer today.',
+        );
+
+        return;
+      }
+
+      CollectionRequest? selectedRequest;
+
+      if (available.length == 1) {
+        selectedRequest = available.first;
+      } else {
+        selectedRequest = await _selectRequest(available);
+      }
+
+      if (!mounted || selectedRequest == null) {
+        return;
+      }
+
+      await context.push(
+        '/collector/record-collection',
+        extra: selectedRequest,
+      );
+
+      if (!mounted) return;
+
+      ref.invalidate(collectorTodayProvider);
+
+      await _load();
+    } catch (_) {
+      _message(
+        'Unable to load collection requests. '
+        'Please try again.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _openingAction = false);
+      }
+    }
+  }
+
+  Future<CollectionRequest?> _selectRequest(List<CollectionRequest> requests) {
+    return showModalBottomSheet<CollectionRequest>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 16),
+              const Text(
+                'Select collection request',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: navy,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: requests.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final request = requests[index];
+
+                    return ListTile(
+                      leading: const Icon(Icons.eco_outlined, color: navy),
+                      title: Text(
+                        '${_numberFormat.format(request.estimatedQuantityKg)} '
+                        'kg estimated',
+                      ),
+                      subtitle: Text(request.status.displayName),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop(request);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return const Scaffold(backgroundColor: background, body: SizedBox.shrink());
