@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using TeaLedger.API.Data;
 using TeaLedger.API.DTOs.Settlements;
+using TeaLedger.API.Interfaces;
 using TeaLedger.API.Models;
 using TeaLedger.API.Services;
 
@@ -52,7 +53,7 @@ public sealed class SettlementServiceTests
                         nameof(Settlement.Month)]));
         Assert.True(monthlyUniqueIndex.IsUnique);
 
-        var service = new SettlementService(db);
+        var service = CreateService(db);
         var input = new CreateSettlementDto
         {
             FarmerId = farmer.Id,
@@ -124,7 +125,7 @@ public sealed class SettlementServiceTests
             CreateSettlement(secondFarmer.Id));
         await db.SaveChangesAsync();
 
-        var service = new SettlementService(db);
+        var service = CreateService(db);
         var firstRows = await service.GetFarmerSettlementsAsync(
             firstUser.Id, CancellationToken.None);
         var secondSettlementId = await db.Settlements
@@ -153,6 +154,24 @@ public sealed class SettlementServiceTests
         PasswordHash = "test",
         Role = UserRole.Farmer
     };
+
+    private static SettlementService CreateService(ApplicationDbContext db) =>
+        new(db, new NoOpNotificationService(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SettlementService>.Instance);
+
+    private sealed class NoOpNotificationService : INotificationService
+    {
+        public Task NotifyAsync(Guid userId, string title, string message,
+            string entityType, Guid? entityId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<Notification>> GetForUserAsync(Guid userId,
+            CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Notification>>([]);
+        public Task<bool> MarkAsReadAsync(Guid userId, Guid notificationId,
+            CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task RegisterDeviceTokenAsync(Guid userId, string token, string platform,
+            CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<bool> RemoveDeviceTokenAsync(Guid userId, string token,
+            CancellationToken cancellationToken = default) => Task.FromResult(false);
+    }
 
     private static Settlement CreateSettlement(Guid farmerId) => new()
     {

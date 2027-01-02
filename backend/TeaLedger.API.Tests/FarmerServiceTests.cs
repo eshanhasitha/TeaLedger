@@ -64,7 +64,15 @@ public sealed class FarmerServiceTests
         ApplicationDbContext db)
     {
         IFarmerRepository repository = new FarmerRepository(db);
-        return new FarmerService(repository);
+        return new FarmerService(repository, db, new TestPasswordService());
+    }
+
+    private sealed class TestPasswordService : IPasswordService
+    {
+        public bool IsValidPassword(string password) => true;
+        public string HashPassword(string password) => $"test:{password}";
+        public bool VerifyPassword(string password, string passwordHash) =>
+            passwordHash == HashPassword(password);
     }
 
     private static CreateFarmerRequest CreateRequest(
