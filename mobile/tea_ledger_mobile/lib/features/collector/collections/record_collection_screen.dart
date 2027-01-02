@@ -19,6 +19,14 @@ import 'record_collection_repository.dart';
 import 'collection_review_provider.dart';
 import 'verify_collection_screen.dart';
 
+import 'package:go_router/go_router.dart';
+
+import '../../../core/api/api_endpoints.dart';
+
+import '../collection_requests/collection_request_repository.dart';
+
+import 'collection_recorded_screen.dart';
+
 class RecordCollectionScreen extends ConsumerStatefulWidget {
   const RecordCollectionScreen({super.key, required this.request});
 
@@ -53,6 +61,18 @@ class _RecordCollectionScreenState
   CollectionWeightInput? _reviewWeights;
   DateTime? _reviewDate;
   PendingCollectionOperation? _savedOperation;
+
+  bool _showRecorded = false;
+
+  bool _serverVerified = false;
+
+  bool _loadingNextRequest = false;
+
+  double? _recordedNetWeight;
+
+  DateTime? _recordedAt;
+
+  String? _recordedSyncError;
 
   String? _error;
   String? _collectionId;
@@ -139,15 +159,117 @@ class _RecordCollectionScreenState
     });
   }
 
-  Future<void> _syncPendingInBackground() async {
+ Future<void> _syncPendingInBackground() async {
+  if (_saving) return;
+
+  try {
+    await _syncService.syncPending();
+
+    if (!mounted) return;
+
+    await _loadSavedOperation();
+
+    if (!mounted) return;
+
+    ref.invalidate(collectorTodayProvider);
+
+    if (!_showRecorded || _serverVerified) {
+      return;
+    }
+
+    final operation = _savedOperation;
+
+    if (operation == null ||
+        operation.status != 'synced') {
+      return;
+    }
+
+    final expectedWeight = _recordedNetWeight;
+
+    if (expectedWeight == null) return;
+
+    final serverRecord = await _getServerRecordedRequest(
+      expectedWeight: expectedWeight,
+    );
+
+    if (!mounted || serverRecord == null) return;
+
+    setState(() {
+      _serverVerified = true;
+
+      _recordedNetWeight =
+          serverRecord.finalWeightKg ??
+          _recordedNetWeight;
+
+      _recordedAt =
+          serverRecord.collectedAt ??
+          _recordedAt;
+
+      _recordedSyncError = null;
+    });
+  } catch (_) {
+    // Keep the locally saved state until
+    // server confirmation becomes available.
+  }
+}
+
+  Future<CollectionRequest?> _getServerRecordedRequest({
+    required double expectedWeight,
+  }) async {
     try {
-      await _syncService.syncPending();
-      if (mounted) {
-        await _loadSavedOperation();
-        ref.invalidate(collectorTodayProvider);
+      final apiClient = ref.read(apiClientProvider);
+
+      final response = await apiClient.dio.get(
+        ApiEndpoints.collectorCollectionRequests,
+      );
+
+      final rows = response.data;
+
+      if (rows is! List) return null;
+
+      for (final row in rows) {
+        if (row is! Map) continue;
+
+        if (row['id']?.toString() != request.id) {
+          continue;
+        }
+
+        final latest = CollectionRequest.fromJson(
+          Map<String, dynamic>.from(row),
+        );
+
+        if (latest.status != CollectionRequestStatus.collected) {
+          return null;
+        }
+
+        if (latest.collectionId == null || latest.finalWeightKg == null) {
+          return null;
+        }
+
+        final actualWeight = latest.finalWeightKg!;
+
+        if (!actualWeight.isFinite || actualWeight <= 0) {
+          return null;
+        }
+
+        // Compare weights using the existing
+        // three-decimal-place precision.
+        final actualGrams = (actualWeight * 1000).round();
+
+        final expectedGrams = (expectedWeight * 1000).round();
+
+        if (actualGrams != expectedGrams) {
+          return null;
+        }
+
+        return latest;
       }
+
+      return null;
     } catch (_) {
-      // Queue entries remain persisted and are retried on the next sync attempt.
+      // Never report a verified result when
+      // server confirmation cannot be retrieved.
+      return null;
     }
   }
 
@@ -257,26 +379,47 @@ class _RecordCollectionScreenState
   }
 
   Future<void> _saveCollection() async {
-    if (_saving || _saved || _loadingSavedOperation || !_isVerifying) return;
-    final weights = _reviewWeights;
-    final collectedAt = _reviewDate;
-    if (weights == null || collectedAt == null) {
-      setState(() => _error = 'Review the collection before saving.');
+    if (_saving || _saved || _loadingSavedOperation || !_isVerifying) {
       return;
     }
+
+    final weights = _reviewWeights;
+    final collectedAt = _reviewDate;
+
+    if (weights == null || collectedAt == null) {
+      setState(() {
+        _error = 'Review the collection before saving.';
+      });
+
+      return;
+    }
+
     final validationError = weights.validate();
+
     if (validationError != null) {
-      setState(() => _error = validationError);
+      setState(() {
+        _error = validationError;
+      });
+
       return;
     }
 
     final apiClient = ref.read(apiClientProvider);
+
     final user = ref.read(authControllerProvider).user;
+
     if (user == null) {
-      setState(() => _error = 'Your session has expired. Please log in again.');
+      setState(() {
+        _error =
+            'Your session has expired. '
+            'Please log in again.';
+      });
+
       return;
     }
+
     final collectorUserId = user.userId;
+
     final repository = RecordCollectionRepository(apiClient, collectorUserId);
 
     setState(() {
@@ -284,8 +427,13 @@ class _RecordCollectionScreenState
       _error = null;
     });
 
+    PendingCollectionOperation? queuedOperation;
+
     try {
-      await _syncQueue.enqueue(
+      // STEP 1:
+      // Save measurements to the existing SQLite queue.
+
+      queuedOperation = await _syncQueue.enqueue(
         collectorUserId: collectorUserId,
         requestId: request.id,
         collectedAt: collectedAt,
@@ -296,62 +444,227 @@ class _RecordCollectionScreenState
         requestNeedsAcceptance:
             request.status == CollectionRequestStatus.pending,
       );
-      final connectivity = await Connectivity().checkConnectivity();
-      if (connectivity.any((state) => state != ConnectivityResult.none)) {
-        await _syncService.syncPending();
-      }
-
-      final savedOperation = await _syncQueue.forRequest(
-        collectorUserId: collectorUserId,
-        requestId: request.id,
-      );
-      final synced = savedOperation?.status == 'synced';
 
       if (!mounted) return;
+
+      // STEP 2:
+      // Lock the measurements once persisted.
 
       setState(() {
         _saved = true;
-        _savedOperation = savedOperation;
+        _savedOperation = queuedOperation;
       });
 
-      ref.invalidate(collectorTodayProvider);
+      // STEP 3:
+      // Check connectivity and attempt synchronization.
 
-      showTeaLedgerMessage(
-        context,
-        synced
-            ? 'Collection synced and passbook updated.'
-            : savedOperation?.lastError == null
-            ? 'Measurements saved on this device and awaiting sync. The passbook updates after the server confirms them.'
-            : 'Measurements saved on this device. Sync is still pending: ${savedOperation!.lastError}',
-        type: synced ? TeaLedgerMessageType.success : TeaLedgerMessageType.info,
+      final connectivity = await Connectivity().checkConnectivity();
+
+      final online = connectivity.any(
+        (state) => state != ConnectivityResult.none,
       );
 
-      _finishCollection();
+      if (online) {
+        await _syncService.syncPending();
+      }
+
+      // STEP 4:
+      // Retrieve the status of this specific operation.
+
+      final latestOperation = await _syncQueue.forRequest(
+        collectorUserId: collectorUserId,
+        requestId: request.id,
+      );
+
+      if (!mounted) return;
+
+      // STEP 5:
+      // Confirm the result directly from the server.
+
+      CollectionRequest? serverRecord;
+
+      if (online && latestOperation?.status == 'synced') {
+        serverRecord = await _getServerRecordedRequest(
+          expectedWeight: weights.finalWeight,
+        );
+      }
+
+      if (!mounted) return;
+
+      // STEP 6:
+      // Display the correct result screen.
+
+      _openRecordedScreen(
+        verified: serverRecord != null,
+        netWeight: serverRecord?.finalWeightKg ?? weights.finalWeight,
+        recordedAt: serverRecord?.collectedAt ?? collectedAt,
+        syncError: serverRecord == null
+            ? 'Server confirmation is still pending.'
+            : null,
+      );
+
+      ref.invalidate(collectorTodayProvider);
     } catch (error) {
       if (!mounted) return;
+
+      if (queuedOperation != null) {
+        // Measurements already exist in SQLite.
+        // Do not allow the collector to create another
+        // operation for the same request.
+
+        _openRecordedScreen(
+          verified: false,
+          netWeight: weights.finalWeight,
+          recordedAt: collectedAt,
+          syncError:
+              'Measurements are saved locally. '
+              'Server confirmation is not available.',
+        );
+
+        ref.invalidate(collectorTodayProvider);
+
+        return;
+      }
 
       setState(() {
         _error = repository.getErrorMessage(error);
       });
     } finally {
       if (mounted) {
-        setState(() => _saving = false);
+        setState(() {
+          _saving = false;
+        });
       }
     }
   }
 
-  void _finishCollection() {
+  void _openRecordedScreen({
+    required bool verified,
+    required double netWeight,
+    required DateTime recordedAt,
+    String? syncError,
+  }) {
     if (!mounted) return;
+
     setState(() {
+      _showRecorded = true;
+
+      _serverVerified = verified;
+
+      _recordedNetWeight = netWeight;
+
+      _recordedAt = recordedAt;
+
+      _recordedSyncError = syncError;
+
+      _saved = true;
+
       _isVerifying = false;
+
       _reviewWeights = null;
+
       _reviewDate = null;
+
       _saving = false;
     });
+
     ref.read(collectionReviewProvider.notifier).state = false;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Navigator.of(context).pop(true);
+  }
+
+  Future<void> _openNextRequest() async {
+    if (_loadingNextRequest || _saving) return;
+
+    setState(() {
+      _loadingNextRequest = true;
     });
+
+    try {
+      final user = ref.read(authControllerProvider).user;
+
+      if (user == null) {
+        throw StateError('Your session has expired.');
+      }
+
+      final apiClient = ref.read(apiClientProvider);
+
+      final repository = CollectionRequestRepository(apiClient, user.userId);
+
+      final requests = await repository.getRequests(todayOnly: true);
+
+      final candidates = requests.where((item) {
+        if (item.id == request.id) return false;
+
+        return item.status == CollectionRequestStatus.pending ||
+            item.status == CollectionRequestStatus.accepted;
+      }).toList();
+
+      // Prioritize the oldest unfinished request.
+
+      candidates.sort((a, b) => a.requestedAt.compareTo(b.requestedAt));
+
+      CollectionRequest? nextRequest;
+
+      for (final candidate in candidates) {
+        final savedOperation = await _syncQueue.forRequest(
+          collectorUserId: user.userId,
+          requestId: candidate.id,
+        );
+
+        // Skip requests already recorded on this device,
+        // including operations awaiting synchronization.
+
+        if (savedOperation != null) {
+          continue;
+        }
+
+        nextRequest = candidate;
+        break;
+      }
+
+      if (!mounted) return;
+
+      if (nextRequest == null) {
+        showTeaLedgerMessage(
+          context,
+          'No more collection requests are available.',
+          type: TeaLedgerMessageType.info,
+        );
+
+        _backToTodayList();
+
+        return;
+      }
+
+      // Replace the current request using the existing
+      // Record Collection route.
+
+      _navigateToNextCollection(nextRequest);
+    } catch (_) {
+      if (!mounted) return;
+
+      showTeaLedgerMessage(
+        context,
+        'Unable to load the next request. '
+        'Please return to today’s collection list.',
+        type: TeaLedgerMessageType.info,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingNextRequest = false;
+        });
+      }
+    }
+  }
+
+  void _backToTodayList() {
+    if (!mounted) return;
+
+    ref.invalidate(collectorTodayProvider);
+
+    ref.read(collectionReviewProvider.notifier).state = false;
+
+    context.go('/collector');
   }
 
   BoxDecoration _cardDecoration({Color color = Colors.white}) {
@@ -362,25 +675,64 @@ class _RecordCollectionScreenState
     );
   }
 
+  void _navigateToNextCollection(CollectionRequest nextRequest) {
+    context.go('/collector/record-collection', extra: nextRequest);
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_isVerifying && _reviewWeights != null && _reviewDate != null) {
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, result) {
-          if (!didPop && !_saving) _editWeights();
-        },
-        child: VerifyCollectionScreen(
-          request: request,
-          weights: _reviewWeights!,
-          collectedAt: _reviewDate!,
-          isSaving: _saving,
-          errorMessage: _error,
-          onConfirm: _saveCollection,
-          onEdit: _editWeights,
-        ),
-      );
-    }
+  if (_showRecorded &&
+      _recordedNetWeight != null &&
+      _recordedAt != null) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && !_loadingNextRequest) {
+          _backToTodayList();
+        }
+      },
+      child: CollectionRecordedScreen(
+        farmerName: request.farmerName,
+
+        netWeight: _recordedNetWeight!,
+
+        recordedAt: _recordedAt!,
+
+        isVerified: _serverVerified,
+
+        isLoading: _loadingNextRequest,
+
+        syncError: _recordedSyncError,
+
+        onNextRequest: _openNextRequest,
+
+        onBackToToday: _backToTodayList,
+      ),
+    );
+  }
+
+  if (_isVerifying &&
+      _reviewWeights != null &&
+      _reviewDate != null) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && !_saving) {
+          _editWeights();
+        }
+      },
+      child: VerifyCollectionScreen(
+        request: request,
+        weights: _reviewWeights!,
+        collectedAt: _reviewDate!,
+        isSaving: _saving,
+        errorMessage: _error,
+        onConfirm: _saveCollection,
+        onEdit: _editWeights,
+      ),
+    );
+  }
+
     return Material(
       color: background,
       child: Form(
