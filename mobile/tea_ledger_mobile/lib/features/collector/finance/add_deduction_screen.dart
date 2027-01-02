@@ -335,207 +335,201 @@ class _AddDeductionScreenState extends ConsumerState<AddDeductionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !_saving && !_confirming,
+    final body = SafeArea(
+      child: RefreshIndicator(
+        color: financeNavy,
 
-      child: Scaffold(
-        backgroundColor: financeBackground,
+        onRefresh: _loadDeductions,
 
-        appBar: widget.embedded
-            ? null
-            : AppBar(
-                title: const Text(
-                  'Add Deduction',
+        child: Form(
+          key: _formKey,
 
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+
+            children: [
+              _buildFarmerSelector(),
+
+              const SizedBox(height: 12),
+
+              _buildCategorySelector(),
+
+              const SizedBox(height: 12),
+
+              if (_category == CollectorDeductionCategory.other) ...[
+                FinanceFormField(
+                  label: 'Description',
+
+                  controller: _descriptionController,
+
+                  hint: 'Enter deduction description',
+
+                  maxLength: 200,
+
+                  enabled: !_disabled,
+
+                  validator: (value) {
+                    final text = value?.trim() ?? '';
+
+                    if (text.length < 2) {
+                      return 'Enter a description.';
+                    }
+
+                    return null;
+                  },
                 ),
 
-                backgroundColor: Colors.white,
+                const SizedBox(height: 12),
+              ],
 
-                foregroundColor: financeNavy,
-
-                surfaceTintColor: Colors.transparent,
-
-                elevation: 0,
-              ),
-
-        body: SafeArea(
-          child: RefreshIndicator(
-            color: financeNavy,
-
-            onRefresh: _loadDeductions,
-
-            child: Form(
-              key: _formKey,
-
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
 
                 children: [
-                  _buildFarmerSelector(),
+                  Expanded(
+                    child: FinanceFormField(
+                      label: 'Quantity',
 
-                  const SizedBox(height: 12),
+                      controller: _quantityController,
 
-                  _buildCategorySelector(),
+                      hint: '1',
 
-                  const SizedBox(height: 12),
+                      suffix: _category.unit.toUpperCase(),
 
-                  if (_category == CollectorDeductionCategory.other) ...[
-                    FinanceFormField(
-                      label: 'Description',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
 
-                      controller: _descriptionController,
-
-                      hint: 'Enter deduction description',
-
-                      maxLength: 200,
+                      validator: _validateQuantity,
 
                       enabled: !_disabled,
-
-                      validator: (value) {
-                        final text = value?.trim() ?? '';
-
-                        if (text.length < 2) {
-                          return 'Enter a description.';
-                        }
-
-                        return null;
-                      },
                     ),
-
-                    const SizedBox(height: 12),
-                  ],
-
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-
-                    children: [
-                      Expanded(
-                        child: FinanceFormField(
-                          label: 'Quantity',
-
-                          controller: _quantityController,
-
-                          hint: '1',
-
-                          suffix: _category.unit.toUpperCase(),
-
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-
-                          validator: _validateQuantity,
-
-                          enabled: !_disabled,
-                        ),
-                      ),
-
-                      const SizedBox(width: 12),
-
-                      Expanded(
-                        child: FinanceFormField(
-                          label: 'Amount',
-
-                          controller: _amountController,
-
-                          hint: '0.00',
-
-                          suffix: 'RS.',
-
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-
-                          validator: _validateAmount,
-
-                          enabled: !_disabled,
-                        ),
-                      ),
-                    ],
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(width: 12),
 
-                  _buildDateField(),
+                  Expanded(
+                    child: FinanceFormField(
+                      label: 'Amount',
 
-                  const SizedBox(height: 12),
+                      controller: _amountController,
 
-                  FinanceInformation(
-                    message:
-                        'This amount is recorded against '
-                        '${_selectedFarmer.fullName} '
-                        'for monthly settlement and '
-                        'financial records.',
-                  ),
+                      hint: '0.00',
 
-                  const SizedBox(height: 12),
+                      suffix: 'RS.',
 
-                  if (!_selectedFarmer.isActive) ...[
-                    const FinanceInformation(
-                      message:
-                          'Deductions cannot be recorded '
-                          'for an inactive farmer.',
-
-                      error: true,
-                    ),
-
-                    const SizedBox(height: 12),
-                  ],
-
-                  if (_saveError != null) ...[
-                    FinanceInformation(message: _saveError!, error: true),
-
-                    const SizedBox(height: 12),
-                  ],
-
-                  FinancePrimaryButton(
-                    label: _saving ? 'Saving deduction...' : 'Save deduction',
-
-                    icon: Icons.check_rounded,
-
-                    loading: _saving,
-
-                    onPressed:
-                        _disabled ||
-                            _loading ||
-                            _historyError != null ||
-                            !_selectedFarmer.isActive
-                        ? null
-                        : _saveDeduction,
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  _buildRecentDeductions(),
-
-                  const SizedBox(height: 12),
-
-                  TextButton(
-                    onPressed: _saving || _confirming
-                        ? null
-                        : () {
-                            Navigator.of(
-                              context,
-                            ).pop(_hasChanges || _requiresReview);
-                          },
-
-                    child: const Text(
-                      'Back to Finance',
-
-                      style: TextStyle(
-                        color: financeNavy,
-                        fontWeight: FontWeight.w600,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
                       ),
+
+                      validator: _validateAmount,
+
+                      enabled: !_disabled,
                     ),
                   ),
                 ],
               ),
-            ),
+
+              const SizedBox(height: 12),
+
+              _buildDateField(),
+
+              const SizedBox(height: 12),
+
+              FinanceInformation(
+                message:
+                    'This amount is recorded against '
+                    '${_selectedFarmer.fullName} '
+                    'for monthly settlement and '
+                    'financial records.',
+              ),
+
+              const SizedBox(height: 12),
+
+              if (!_selectedFarmer.isActive) ...[
+                const FinanceInformation(
+                  message:
+                      'Deductions cannot be recorded '
+                      'for an inactive farmer.',
+
+                  error: true,
+                ),
+
+                const SizedBox(height: 12),
+              ],
+
+              if (_saveError != null) ...[
+                FinanceInformation(message: _saveError!, error: true),
+
+                const SizedBox(height: 12),
+              ],
+
+              FinancePrimaryButton(
+                label: _saving ? 'Saving deduction...' : 'Save deduction',
+
+                icon: Icons.check_rounded,
+
+                loading: _saving,
+
+                onPressed:
+                    _disabled ||
+                        _loading ||
+                        _historyError != null ||
+                        !_selectedFarmer.isActive
+                    ? null
+                    : _saveDeduction,
+              ),
+
+              const SizedBox(height: 12),
+
+              _buildRecentDeductions(),
+
+              const SizedBox(height: 12),
+
+              TextButton(
+                onPressed: _saving || _confirming
+                    ? null
+                    : () {
+                        Navigator.of(
+                          context,
+                        ).pop(_hasChanges || _requiresReview);
+                      },
+
+                child: const Text(
+                  'Back to Finance',
+
+                  style: TextStyle(
+                    color: financeNavy,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
+    );
+
+    return PopScope(
+      canPop: !_saving && !_confirming,
+      child: widget.embedded
+          ? Material(color: financeBackground, child: body)
+          : Scaffold(
+              backgroundColor: financeBackground,
+              appBar: AppBar(
+                title: const Text(
+                  'Add Deduction',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                ),
+                backgroundColor: Colors.white,
+                foregroundColor: financeNavy,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+              ),
+              body: body,
+            ),
     );
   }
 
