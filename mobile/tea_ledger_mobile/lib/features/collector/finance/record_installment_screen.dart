@@ -308,7 +308,7 @@ class _RecordInstallmentScreenState
 
                 DropdownButtonHideUnderline(
                   child: DropdownButtonFormField<String>(
-                    value: _paymentMethod,
+                    initialValue: _paymentMethod,
                     decoration: financeInputDecoration(hint: ''),
                     items: const [
                       DropdownMenuItem(

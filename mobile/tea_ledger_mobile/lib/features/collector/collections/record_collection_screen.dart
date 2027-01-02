@@ -213,67 +213,67 @@ class _RecordCollectionScreenState
   }
 }
 
-  Future<void> _retrySavedOperation() async {
-    Future<CollectionRequest?> _getServerRecordedRequest({
-      required double expectedWeight,
-    }) async {
-      try {
-        final apiClient = ref.read(apiClientProvider);
+  Future<CollectionRequest?> _getServerRecordedRequest({
+    required double expectedWeight,
+  }) async {
+    try {
+      final apiClient = ref.read(apiClientProvider);
 
-        final response = await apiClient.dio.get(
-          ApiEndpoints.collectorCollectionRequests,
-        );
+      final response = await apiClient.dio.get(
+        ApiEndpoints.collectorCollectionRequests,
+      );
 
-        final rows = response.data;
+      final rows = response.data;
 
-        if (rows is! List) return null;
+      if (rows is! List) return null;
 
-        for (final row in rows) {
-          if (row is! Map) continue;
+      for (final row in rows) {
+        if (row is! Map) continue;
 
-          if (row['id']?.toString() != request.id) {
-            continue;
-          }
-
-          final latest = CollectionRequest.fromJson(
-            Map<String, dynamic>.from(row),
-          );
-
-          if (latest.status != CollectionRequestStatus.collected) {
-            return null;
-          }
-
-          if (latest.collectionId == null || latest.finalWeightKg == null) {
-            return null;
-          }
-
-          final actualWeight = latest.finalWeightKg!;
-
-          if (!actualWeight.isFinite || actualWeight <= 0) {
-            return null;
-          }
-
-          // Compare weights using the existing
-          // three-decimal-place precision.
-          final actualGrams = (actualWeight * 1000).round();
-
-          final expectedGrams = (expectedWeight * 1000).round();
-
-          if (actualGrams != expectedGrams) {
-            return null;
-          }
-
-          return latest;
+        if (row['id']?.toString() != request.id) {
+          continue;
         }
 
-        return null;
-      } catch (_) {
-        // Never report a verified result when
-        // server confirmation cannot be retrieved.
-        return null;
-      }
-    }
+        final latest = CollectionRequest.fromJson(
+          Map<String, dynamic>.from(row),
+        );
 
+        if (latest.status != CollectionRequestStatus.collected) {
+          return null;
+        }
+
+        if (latest.collectionId == null || latest.finalWeightKg == null) {
+          return null;
+        }
+
+        final actualWeight = latest.finalWeightKg!;
+
+        if (!actualWeight.isFinite || actualWeight <= 0) {
+          return null;
+        }
+
+        // Compare weights using the existing
+        // three-decimal-place precision.
+        final actualGrams = (actualWeight * 1000).round();
+
+        final expectedGrams = (expectedWeight * 1000).round();
+
+        if (actualGrams != expectedGrams) {
+          return null;
+        }
+
+        return latest;
+      }
+
+      return null;
+    } catch (_) {
+      // Never report a verified result when
+      // server confirmation cannot be retrieved.
+      return null;
+    }
+  }
+
+  Future<void> _retrySavedOperation() async {
     if (_saving || _savedOperation == null) return;
     setState(() {
       _saving = true;
@@ -675,10 +675,12 @@ class _RecordCollectionScreenState
     );
   }
 
+  void _navigateToNextCollection(CollectionRequest nextRequest) {
+    context.go('/collector/record-collection', extra: nextRequest);
+  }
+
   @override
   Widget build(BuildContext context) {
-    @override
-Widget build(BuildContext context) {
   if (_showRecorded &&
       _recordedNetWeight != null &&
       _recordedAt != null) {
@@ -709,8 +711,6 @@ Widget build(BuildContext context) {
     );
   }
 
-  // KEEP your existing Verify Collection condition.
-
   if (_isVerifying &&
       _reviewWeights != null &&
       _reviewDate != null) {
@@ -733,25 +733,6 @@ Widget build(BuildContext context) {
     );
   }
 
-  // KEEP the remaining existing Material,
-  // Form and ListView implementation.
-    if (_isVerifying && _reviewWeights != null && _reviewDate != null) {
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, result) {
-          if (!didPop && !_saving) _editWeights();
-        },
-        child: VerifyCollectionScreen(
-          request: request,
-          weights: _reviewWeights!,
-          collectedAt: _reviewDate!,
-          isSaving: _saving,
-          errorMessage: _error,
-          onConfirm: _saveCollection,
-          onEdit: _editWeights,
-        ),
-      );
-    }
     return Material(
       color: background,
       child: Form(
