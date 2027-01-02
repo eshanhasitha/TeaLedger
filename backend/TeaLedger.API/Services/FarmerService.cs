@@ -139,13 +139,91 @@ public sealed class FarmerService : IFarmerService
         Guid farmerId,
         CancellationToken cancellationToken = default)
     {
-        var collector = await GetCollectorAsync(
-            collectorUserId, cancellationToken);
+        // Validate the authenticated collector.
+        var collector = await _db.Collectors
+            .AsNoTracking()
+            .Include(x => x.User)
+            .SingleOrDefaultAsync(
+                x => x.UserId == collectorUserId &&
+                     x.User.IsActive &&
+                     x.User.Role == UserRole.Collector,
+                cancellationToken);
 
+        if (collector is null)
+        {
+            throw new UnauthorizedAccessException(
+                "Active collector profile not found.");
+        }
+
+        // Existing repository enforces farmer ownership.
         var farmer = await _repository.GetByIdAsync(
-            farmerId, collector.Id, false, cancellationToken);
+            farmerId,
+            collector.Id,
+            false,
+            cancellationToken);
 
-        return farmer is null ? null : MapToResponse(farmer);
+        if (farmer is null)
+        {
+            return null;
+        }
+
+        var response = MapToResponse(farmer);
+        response.CollectionArea = collector.Area;
+        response.AssignedCollectorName = collector.User.FullName;
+
+        // Sri Lanka month boundaries. Database collection timestamps are UTC.
+        var sriLankaOffset = TimeSpan.FromMinutes(330);
+        var sriLankaNow = DateTimeOffset.UtcNow.ToOffset(sriLankaOffset);
+        var monthStart = new DateTimeOffset(
+            sriLankaNow.Year,
+            sriLankaNow.Month,
+            1,
+            0,
+            0,
+            0,
+            sriLankaOffset);
+        var nextMonthStart = monthStart.AddMonths(1);
+        var startUtc = monthStart.UtcDateTime;
+        var endUtc = nextMonthStart.UtcDateTime;
+
+        // Sum verified, non-cancelled collections.
+        response.MonthlyCollectedWeightKg =
+            await _db.Collections
+                .AsNoTracking()
+                .Where(x =>
+                    x.FarmerId == farmerId &&
+                    x.CollectorId == collector.Id &&
+                    x.CollectedAt >= startUtc &&
+                    x.CollectedAt < endUtc &&
+                    x.Status != CollectionStatus.Cancelled &&
+                    x.WeightVerification != null)
+                .SumAsync(
+                    x => (decimal?)x.FinalWeight,
+                    cancellationToken)
+            ?? 0m;
+
+        // Only repayments applied to a settlement reduce the balance.
+        var loans = await _db.Loans
+            .AsNoTracking()
+            .Where(x =>
+                x.FarmerId == farmerId &&
+                x.CollectorId == collector.Id &&
+                x.Status == LoanStatus.Active)
+            .Select(x => new
+            {
+                x.PrincipalAmount,
+                TotalRepaid = x.Repayments
+                    .Where(r => r.IsAppliedToSettlement)
+                    .Sum(r => (decimal?)r.Amount) ?? 0m
+            })
+            .ToListAsync(cancellationToken);
+
+        response.OutstandingLoanBalance = loans.Sum(
+            loan => LoanService.CalculateOutstandingBalance(
+                loan.PrincipalAmount,
+                loan.TotalRepaid));
+
+        return response;
     }
 
     public async Task<FarmerResponse> CreateCollectorFarmerAsync(
