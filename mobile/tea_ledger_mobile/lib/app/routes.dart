@@ -18,6 +18,8 @@ import '../features/collector/collection_requests/request_details_screen.dart';
 import '../features/collector/farmers/farmer_list_screen.dart';
 import '../features/collector/farmers/farmer_details_screen.dart';
 import '../features/collector/farmers/add_farmer_screen.dart';
+import '../features/collector/farmers/farmer_model.dart';
+import '../features/collector/finance/add_deduction_screen.dart';
 import '../features/farmer/passbook/farmer_passbook_screen.dart';
 import '../features/farmer/notifications/farmer_notifications_screen.dart';
 import '../features/farmer/my_requests/farmer_my_requests_screen.dart';
@@ -325,8 +327,40 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) {
                       final farmerId = state.pathParameters['farmerId']!;
 
-                      return FarmerDetailsScreen(farmerId: farmerId);
+                      return FarmerDetailsScreen(
+                        key: ValueKey(farmerId),
+                        farmerId: farmerId,
+                      );
                     },
+
+                    routes: [
+                      GoRoute(
+                        path: 'add-deduction',
+                        redirect: (context, state) {
+                          if (state.extra is! Farmer) {
+                            return '/collector/farmers';
+                          }
+
+                          final farmer = state.extra as Farmer;
+                          final farmerId = state.pathParameters['farmerId']!;
+
+                          if (farmer.farmerId != farmerId || !farmer.isActive) {
+                            return '/collector/farmers/$farmerId';
+                          }
+
+                          return null;
+                        },
+                        builder: (context, state) {
+                          final farmer = state.extra as Farmer;
+
+                          return AddDeductionScreen(
+                            farmer: farmer,
+                            farmers: [farmer],
+                            embedded: true,
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),

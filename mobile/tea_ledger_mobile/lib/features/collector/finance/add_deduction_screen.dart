@@ -14,10 +14,12 @@ class AddDeductionScreen extends ConsumerStatefulWidget {
     super.key,
     required this.farmer,
     required this.farmers,
+    this.embedded = false,
   });
 
   final Farmer farmer;
   final List<Farmer> farmers;
+  final bool embedded;
 
   @override
   ConsumerState<AddDeductionScreen> createState() => _AddDeductionScreenState();
@@ -339,21 +341,23 @@ class _AddDeductionScreenState extends ConsumerState<AddDeductionScreen> {
       child: Scaffold(
         backgroundColor: financeBackground,
 
-        appBar: AppBar(
-          title: const Text(
-            'Add Deduction',
+        appBar: widget.embedded
+            ? null
+            : AppBar(
+                title: const Text(
+                  'Add Deduction',
 
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-          ),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                ),
 
-          backgroundColor: Colors.white,
+                backgroundColor: Colors.white,
 
-          foregroundColor: financeNavy,
+                foregroundColor: financeNavy,
 
-          surfaceTintColor: Colors.transparent,
+                surfaceTintColor: Colors.transparent,
 
-          elevation: 0,
-        ),
+                elevation: 0,
+              ),
 
         body: SafeArea(
           child: RefreshIndicator(
