@@ -31,6 +31,22 @@ class Farmer {
   final double? monthlyCollectedWeightKg;
   final double? outstandingLoanBalance;
 
+  String get initials {
+    final parts = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+
+    if (parts.isEmpty) return '?';
+
+    if (parts.length == 1) {
+      return parts.first.substring(0, 1).toUpperCase();
+    }
+
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
   factory Farmer.fromJson(Map<String, dynamic> json) {
     return Farmer(
       farmerId: json['farmerId']?.toString() ?? '',
