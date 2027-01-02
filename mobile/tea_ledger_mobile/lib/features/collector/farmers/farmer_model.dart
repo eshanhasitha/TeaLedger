@@ -75,6 +75,12 @@ class Farmer {
           : DateTime.tryParse(json['updatedAt'].toString()),
       collectionArea: json['collectionArea']?.toString(),
       assignedCollectorName: json['assignedCollectorName']?.toString(),
+      monthlyCollectedWeightKg: _nullableDouble(
+        json['monthlyCollectedWeightKg'],
+      ),
+      outstandingLoanBalance: _nullableDouble(
+        json['outstandingLoanBalance'],
+      ),
     );
   }
 }
