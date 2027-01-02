@@ -408,4 +408,62 @@ class _FarmerDetailsScreenState extends ConsumerState<FarmerDetailsScreen> {
       ),
     );
   }
+
+  // ---------------- DETAILS CARD ----------------
+
+  Widget _detailsCard(Farmer farmer) {
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Details',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: dark,
+            ),
+          ),
+          const SizedBox(height: 6),
+          _detailRow('Phone', farmer.phoneNumber),
+          _detailRow('Address', farmer.address),
+          _detailRow('Collection area', farmer.collectionArea),
+          _detailRow('Assigned collector', farmer.assignedCollectorName),
+        ],
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String? value) {
+    final display = value?.trim() ?? '';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 5,
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 13, color: secondary),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 6,
+            child: Text(
+              display.isEmpty ? '—' : display,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: dark,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
