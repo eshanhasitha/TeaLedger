@@ -47,6 +47,16 @@ class Farmer {
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
+  static double? _nullableDouble(dynamic value) {
+    if (value == null) return null;
+
+    if (value is num) {
+      return value.toDouble();
+    }
+
+    return double.tryParse(value.toString());
+  }
+
   factory Farmer.fromJson(Map<String, dynamic> json) {
     return Farmer(
       farmerId: json['farmerId']?.toString() ?? '',
