@@ -330,4 +330,82 @@ class _FarmerDetailsScreenState extends ConsumerState<FarmerDetailsScreen> {
       ),
     );
   }
+
+  // ---------------- PROFILE CARD ----------------
+
+  Widget _profileCard(Farmer farmer) {
+    return _card(
+      child: Column(
+        children: [
+          CircleAvatar(
+            radius: 32,
+            backgroundColor: avatarBackground,
+            child: Text(
+              farmer.initials,
+              style: const TextStyle(
+                fontSize: 20,
+                color: navy,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            farmer.fullName,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: navy,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                farmer.farmerCode,
+                style: const TextStyle(color: secondary, fontSize: 13),
+              ),
+              _statusBadge(farmer.isActive),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusBadge(bool active) {
+    final color = active ? green : secondary;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: active ? lightGreen : const Color(0xFFEFF1F4),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            active ? 'Active' : 'Inactive',
+            style: TextStyle(
+              fontSize: 11,
+              color: color,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
