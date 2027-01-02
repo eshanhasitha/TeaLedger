@@ -73,6 +73,8 @@ class Farmer {
       updatedAt: json['updatedAt'] == null
           ? null
           : DateTime.tryParse(json['updatedAt'].toString()),
+      collectionArea: json['collectionArea']?.toString(),
+      assignedCollectorName: json['assignedCollectorName']?.toString(),
     );
   }
 }
