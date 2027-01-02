@@ -10,6 +10,10 @@ class Farmer {
     required this.isActive,
     required this.createdAt,
     this.updatedAt,
+    this.collectionArea,
+    this.assignedCollectorName,
+    this.monthlyCollectedWeightKg,
+    this.outstandingLoanBalance,
   });
 
   final String farmerId;
@@ -22,6 +26,10 @@ class Farmer {
   final bool isActive;
   final DateTime createdAt;
   final DateTime? updatedAt;
+  final String? collectionArea;
+  final String? assignedCollectorName;
+  final double? monthlyCollectedWeightKg;
+  final double? outstandingLoanBalance;
 
   factory Farmer.fromJson(Map<String, dynamic> json) {
     return Farmer(
