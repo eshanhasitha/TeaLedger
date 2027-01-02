@@ -259,6 +259,75 @@ class _FarmerDetailsScreenState extends ConsumerState<FarmerDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(backgroundColor: background, body: SizedBox.shrink());
+    final controller = ref.watch(farmerControllerProvider);
+
+    return Material(color: background, child: _buildBody(controller));
+  }
+
+  Widget _buildBody(FarmerController controller) {
+    if (controller.isLoadingDetails) {
+      return const Center(child: CircularProgressIndicator(color: navy));
+    }
+
+    if (controller.detailsError != null) {
+      return _errorView(controller.detailsError!);
+    }
+
+    final farmer = controller.selectedFarmer;
+
+    if (farmer == null || farmer.farmerId != widget.farmerId) {
+      return _errorView('Farmer details are unavailable.');
+    }
+
+    return RefreshIndicator(
+      color: navy,
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+        children: [
+          _profileCard(farmer),
+          const SizedBox(height: 12),
+          _detailsCard(farmer),
+          const SizedBox(height: 12),
+          _summaryCards(farmer),
+          const SizedBox(height: 12),
+          _primaryButton(
+            label: 'Record collection',
+            onPressed: farmer.isActive && !_openingAction
+                ? () => _recordCollection(farmer)
+                : null,
+          ),
+          const SizedBox(height: 12),
+          _secondaryButton(
+            label: 'Add deduction',
+            onPressed: farmer.isActive && !_openingAction
+                ? () => _addDeduction(farmer)
+                : null,
+          ),
+          if (_openingAction) ...[
+            const SizedBox(height: 16),
+            const Center(
+              child: CircularProgressIndicator(color: navy, strokeWidth: 2),
+            ),
+          ],
+          if (!farmer.isActive) ...[
+            const SizedBox(height: 12),
+            _informationPanel(
+              'This farmer is inactive. New collections '
+              'and deductions cannot be recorded.',
+            ),
+          ],
+          if (farmer.monthlyCollectedWeightKg == null ||
+              farmer.outstandingLoanBalance == null) ...[
+            const SizedBox(height: 12),
+            _informationPanel(
+              'Some profile summary information is '
+              'currently unavailable.',
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
