@@ -256,6 +256,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 state.uri.path == '/collector/settlement/tea-price',
             isCollectionRequests: state.uri.path == '/collector/requests',
             isRequestDetails: state.uri.path.startsWith('/collector/requests/'),
+            isFarmerProfile: RegExp(
+              r'^/collector/farmers/[^/]+$',
+            ).hasMatch(state.uri.path),
+            isFarmerDeduction: RegExp(
+              r'^/collector/farmers/[^/]+/add-deduction$',
+            ).hasMatch(state.uri.path),
           );
         },
         branches: [

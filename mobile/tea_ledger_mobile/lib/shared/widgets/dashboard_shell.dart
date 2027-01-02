@@ -239,6 +239,8 @@ class CollectorShellScaffold extends ConsumerWidget {
     this.isMonthlyTeaPrice = false,
     this.isCollectionRequests = false,
     this.isRequestDetails = false,
+    this.isFarmerProfile = false,
+    this.isFarmerDeduction = false,
   });
 
   final StatefulNavigationShell navigationShell;
@@ -247,9 +249,12 @@ class CollectorShellScaffold extends ConsumerWidget {
   final bool isMonthlyTeaPrice;
   final bool isCollectionRequests;
   final bool isRequestDetails;
+  final bool isFarmerProfile;
+  final bool isFarmerDeduction;
 
   // Position of the Settlement tab in CollectorDashboardScreen.navItems.
   static const _settlementIndex = 3;
+  static const _farmersIndex = 1;
 
   static const navy = Color(0xFF193358);
 
@@ -292,6 +297,8 @@ class CollectorShellScaffold extends ConsumerWidget {
         ? 0
         : isMonthlyTeaPrice
         ? _settlementIndex
+        : isFarmerProfile || isFarmerDeduction
+        ? _farmersIndex
         : navigationShell.currentIndex;
 
     return Scaffold(
@@ -320,7 +327,9 @@ class CollectorShellScaffold extends ConsumerWidget {
               _buildPageHeader(
                 context,
                 fullName,
-                title: isVerifyingCollection ? 'Verify Collection' : 'Record Collection',
+                title: isVerifyingCollection
+                    ? 'Verify Collection'
+                    : 'Record Collection',
                 fallbackRoute: '/collector',
               )
             else if (isMonthlyTeaPrice)
@@ -329,6 +338,20 @@ class CollectorShellScaffold extends ConsumerWidget {
                 fullName,
                 title: 'Monthly Tea Price',
                 fallbackRoute: '/collector/settlement',
+              )
+            else if (isFarmerDeduction)
+              _buildPageHeader(
+                context,
+                fullName,
+                title: 'Add Deduction',
+                fallbackRoute: '/collector/farmers',
+              )
+            else if (isFarmerProfile)
+              _buildPageHeader(
+                context,
+                fullName,
+                title: 'Farmer Profile',
+                fallbackRoute: '/collector/farmers',
               )
             else
               DashboardHeader(
