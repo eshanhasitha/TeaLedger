@@ -232,6 +232,31 @@ class _FarmerDetailsScreenState extends ConsumerState<FarmerDetailsScreen> {
     );
   }
 
+  // ---------------- ADD DEDUCTION ----------------
+
+  Future<void> _addDeduction(Farmer farmer) async {
+    if (_openingAction || !farmer.isActive) return;
+
+    setState(() => _openingAction = true);
+
+    try {
+      await context.push(
+        '/collector/farmers/${farmer.farmerId}/add-deduction',
+        extra: farmer,
+      );
+
+      if (mounted) {
+        await _load();
+      }
+    } catch (_) {
+      _message('Unable to open Add Deduction.');
+    } finally {
+      if (mounted) {
+        setState(() => _openingAction = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return const Scaffold(backgroundColor: background, body: SizedBox.shrink());
